@@ -9,6 +9,7 @@ export function MediaUpload({ label, folder, fileName, onUploaded, onRemove, onB
   onUploaded: (path: string, name: string) => void; onRemove?: (() => void) | undefined; onBusy: (busy: boolean) => void;
 }) {
   const controller = useRef<AbortController | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const callbacks = useRef({ onUploaded, onBusy }); callbacks.current = { onUploaded, onBusy };
   const [busy, setBusy] = useState(false); const [percent, setPercent] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -29,19 +30,18 @@ export function MediaUpload({ label, folder, fileName, onUploaded, onRemove, onB
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {busy && <div className="space-y-2" aria-live="polite"><div className="flex justify-between text-sm"><span>Жүктелуде…</span><span>{percent}%</span></div><Progress value={percent} aria-label="Жүктеу барысы" /><Button type="button" variant="outline" size="sm" onClick={() => controller.current?.abort()}><X />Жүктеуді тоқтату</Button></div>}
     <div className="flex flex-wrap gap-2">
-      <div className="relative inline-flex">
-        <input
-          type="file"
-          aria-label={label}
-          disabled={busy}
-          className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-          accept={folder === "videos" ? ".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" : undefined}
-          onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }}
-        />
-        <Button type="button" variant="outline" disabled={busy} tabIndex={-1} aria-hidden="true" className="pointer-events-none">
-          <Upload />{fileName ? "Видеоны ауыстыру" : error ? "Қайта таңдау" : label}
-        </Button>
-      </div>
+      <input
+        ref={fileInput}
+        type="file"
+        aria-label={label}
+        disabled={busy}
+        className="sr-only"
+        accept={folder === "videos" ? ".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" : undefined}
+        onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }}
+      />
+      <Button type="button" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}>
+        <Upload />{fileName ? "Видеоны ауыстыру" : error ? "Қайта таңдау" : label}
+      </Button>
       {fileName && onRemove && <Button type="button" variant="ghost" disabled={busy} onClick={onRemove}><X />Алып тастау</Button>}
     </div>
     {percent === 100 && !busy && !error && <p className="text-sm text-success">Файл жүктелді. Өзгерістерді сақтаңыз.</p>}

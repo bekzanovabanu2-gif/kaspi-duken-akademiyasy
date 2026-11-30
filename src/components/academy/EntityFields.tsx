@@ -58,8 +58,7 @@ export function EntityFields({ draft, state, onChange, onBusy }: { draft: Draft;
         <Field label="Ұзақтығы (минут) *"><Input type="number" min={1} step={1} required value={Number.isNaN(v.duration) ? "" : v.duration} onChange={(e) => update({ ...v, duration: e.target.valueAsNumber })} /></Field>
       </div>
       <Field label="Мұқаба суретінің URL"><Input type="url" value={v.cover} onChange={(e) => update({ ...v, cover: e.target.value })} /></Field>
-      <MediaUpload label="Сабақ бейнесі" folder="videos" fileName={v.videoName} onBusy={onBusy} onUploaded={(path, name) => update({ ...v, videoPath: path, videoName: name })} onRemove={() => { const { videoPath: _path, videoName: _name, ...rest } = v; update(rest); }} />
-      <Field label="YouTube / Vimeo бейне URL"><Input type="url" value={v.videoUrl} onChange={(e) => update({ ...v, videoUrl: e.target.value })} /></Field>
+      <MediaUpload label="Видео жүктеу" folder="videos" fileName={v.videoName} onBusy={onBusy} onUploaded={(path, name) => update({ ...v, videoPath: path, videoName: name })} onRemove={() => { const { videoPath: _path, videoName: _name, ...rest } = v; update(rest); }} />
       <FormattedContent value={v.content} onChange={(content) => update({ ...v, content })} />
       <section className="space-y-3 border-t pt-4">
         <div className="flex items-center justify-between"><h3 className="font-semibold">Ресурстар</h3><Button type="button" variant="outline" size="sm" onClick={() => update({ ...v, resources: [...v.resources, { id: uid(), title: "", url: "" }] })}><Plus />Қосу</Button></div>

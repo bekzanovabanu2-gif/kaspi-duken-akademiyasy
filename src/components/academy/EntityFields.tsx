@@ -66,7 +66,6 @@ export function EntityFields({ draft, state, onChange, onBusy }: { draft: Draft;
           {r.path ? <p className="self-end break-all text-sm text-muted-foreground">Файл жүктелген</p> : <Field label={`Ресурс ${i + 1}: URL *`}><Input type="url" required value={r.url} onChange={(e) => update({ ...v, resources: v.resources.map((x) => x.id === r.id ? { ...x, url: e.target.value } : x) })} /></Field>}
           <ConfirmDelete title={r.title || `Ресурс ${i + 1}`} onConfirm={() => update({ ...v, resources: v.resources.filter((x) => x.id !== r.id) })}><Button type="button" size="icon" variant="ghost" className="self-end text-destructive" title="Ресурсты жою" aria-label={`Ресурс ${i + 1}: жою`}><Trash2 /></Button></ConfirmDelete>
         </div>)}
-        <MediaUpload label="Қосымша файл" folder="files" onBusy={onBusy} onUploaded={(path, name) => update({ ...v, resources: [...v.resources, { id: uid(), title: name, path, url: "" }] })} />
       </section>
     </div>;
   }

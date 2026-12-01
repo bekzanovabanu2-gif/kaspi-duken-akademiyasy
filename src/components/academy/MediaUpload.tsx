@@ -40,7 +40,7 @@ export function MediaUpload({ label, folder, fileName, onUploaded, onRemove, onB
         onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }}
       />
       <Button type="button" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}>
-        <Upload />{fileName ? "Видеоны ауыстыру" : error ? "Қайта таңдау" : label}
+        <Upload />{label}
       </Button>
       {fileName && onRemove && <Button type="button" variant="ghost" disabled={busy} onClick={onRemove}><X />Алып тастау</Button>}
     </div>

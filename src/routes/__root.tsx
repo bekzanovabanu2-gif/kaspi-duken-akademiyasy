@@ -15,7 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "@/components/academy/AppShell";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { hydrateFromCloud } from "@/lib/cloud-content";
+import { hydrateFromCloud, refreshAdmin } from "@/lib/cloud-content";
 
 function NotFoundComponent() {
   return (
@@ -128,9 +128,11 @@ function RootComponent() {
   const router = useRouter();
   useEffect(() => {
     void hydrateFromCloud();
+    void refreshAdmin();
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       void hydrateFromCloud();
+      void refreshAdmin();
       void router.invalidate();
     });
     return () => data.subscription.unsubscribe();

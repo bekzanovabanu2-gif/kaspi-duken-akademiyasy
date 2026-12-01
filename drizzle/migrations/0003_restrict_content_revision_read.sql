@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "Read content revision" ON public.academy_content_revision;

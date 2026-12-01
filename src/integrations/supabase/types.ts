@@ -16,21 +16,22 @@ export type Database = {
     Tables: {
       academy_announcements: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           position: number
           published: boolean
           title: string
         }
+        ComputedFields: never
         Insert: {
-          data?: Json
+          data?: NonNullable<Json>
           id: string
           position?: number
           published?: boolean
           title: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           position?: number
           published?: boolean
@@ -43,6 +44,7 @@ export type Database = {
           id: number
           version: number
         }
+        ComputedFields: never
         Insert: {
           id?: number
           version?: number
@@ -64,13 +66,14 @@ export type Database = {
           module_id: string | null
           position: number
           published: boolean
-          resources: Json
+          resources: NonNullable<Json>
           title: string
           updated_at: string
           video_name: string | null
           video_path: string | null
           video_url: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           content?: string
@@ -81,7 +84,7 @@ export type Database = {
           module_id?: string | null
           position?: number
           published?: boolean
-          resources?: Json
+          resources?: NonNullable<Json>
           title: string
           updated_at?: string
           video_name?: string | null
@@ -98,7 +101,7 @@ export type Database = {
           module_id?: string | null
           position?: number
           published?: boolean
-          resources?: Json
+          resources?: NonNullable<Json>
           title?: string
           updated_at?: string
           video_name?: string | null
@@ -109,21 +112,22 @@ export type Database = {
       }
       academy_materials: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           position: number
           published: boolean
           title: string
         }
+        ComputedFields: never
         Insert: {
-          data?: Json
+          data?: NonNullable<Json>
           id: string
           position?: number
           published?: boolean
           title: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           position?: number
           published?: boolean
@@ -140,6 +144,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           description?: string
           id: string
@@ -160,21 +165,22 @@ export type Database = {
       }
       academy_quizzes: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           position: number
           published: boolean
           title: string
         }
+        ComputedFields: never
         Insert: {
-          data?: Json
+          data?: NonNullable<Json>
           id: string
           position?: number
           published?: boolean
           title: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           position?: number
           published?: boolean
@@ -188,6 +194,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -205,7 +212,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_academy_content: { Args: never; Returns: Json }
+      get_academy_content: { Args: Record<PropertyKey, never>; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

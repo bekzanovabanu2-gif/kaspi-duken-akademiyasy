@@ -4,16 +4,12 @@ This project uses **Cloudflare Workers** (not Cloudflare Pages) with the existin
 
 ## GitHub repository secrets
 
-Add these under **Settings → Secrets and variables → Actions → New repository secret**:
+Add only these two secrets under **Settings → Secrets and variables → Actions → New repository secret**:
 
 - `CLOUDFLARE_API_TOKEN` — API token with permission to deploy Workers.
 - `CLOUDFLARE_ACCOUNT_ID` — Cloudflare account ID.
-- `VITE_SUPABASE_URL` — the existing Supabase project URL.
-- `VITE_SUPABASE_PUBLISHABLE_KEY` — the existing Supabase publishable key.
-- `SUPABASE_URL` — the same Supabase project URL, for server-side runtime.
-- `SUPABASE_PUBLISHABLE_KEY` — the same publishable key, for server-side runtime.
 
-Do not put a Supabase service-role key in any `VITE_*` variable or browser code. The app's current client uses the publishable key and database RLS policies.
+The existing Supabase project URL and publishable key are already in the repository's `.env` configuration. The workflow loads those values for the build and Worker runtime. The publishable key is intended for browser use and is protected by the database's row-level security policies. Never put a Supabase service-role key in a `VITE_*` variable or browser code.
 
 ## Supabase checks
 
@@ -42,6 +38,6 @@ This grants admin access only to that matching account. Never make the `user_rol
 
 ## Deploy
 
-After the secrets are configured, pushing to `main` runs the GitHub Actions workflow at `.github/workflows/deploy.yml`. It builds the existing app and deploys it to Cloudflare Workers. No Cloudflare Pages project is created.
+After the two Cloudflare secrets are configured, pushing to `main` runs the GitHub Actions workflow at `.github/workflows/deploy.yml`. It builds the existing app and deploys it to Cloudflare Workers. No Cloudflare Pages project is created.
 
 The existing design, routes, modules, lessons, tests, and announcements remain in the repository. The deployment workflow does not run database migrations or delete existing Supabase content.

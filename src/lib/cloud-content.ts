@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { applyCloudContent, getAcademyState, type Lesson, type Module, type Resource } from "./academy";
-import { CONTENT_KINDS, emptyContent, mediaPaths, mergeLegacyContent, type SharedContent } from "./content-transfer";
+import { CONTENT_KINDS, emptyContent, mediaPaths, mergeLegacyContent, pickContent, type SharedContent } from "./content-transfer";
 import type { Json } from "@/integrations/supabase/types";
 
 export const MEDIA_BUCKET = "lesson-media";
@@ -15,6 +15,8 @@ let version: number | null = null;
 let hydrated = false;
 let requestSequence = 0;
 let saving = false;
+/** Signed-in user whose RLS-filtered snapshot was loaded; saves replace the whole set, so only an admin snapshot may be saved. */
+let snapshotUser: string | null = null;
 
 export function videoProblem(file: { name: string; type: string; size: number }): string | null {
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
@@ -66,11 +68,13 @@ export async function hydrateFromCloud(): Promise<boolean> {
   const sequence = ++requestSequence;
   try {
     captureLegacy();
+    const { data: auth } = await supabase.auth.getSession();
+    const user = auth.session?.user.id ?? null;
     const { data, error } = await supabase.rpc("get_academy_content");
     if (error || !data || sequence !== requestSequence || saving) return false;
     const snapshot = data as unknown as SharedContent & { version: number; modules: ModuleRow[]; lessons: LessonRow[] };
     const content: SharedContent = { modules: snapshot.modules.map(toModule), lessons: snapshot.lessons.map(toLesson), materials: snapshot.materials, quizzes: snapshot.quizzes, announcements: snapshot.announcements };
-    version = snapshot.version; hydrated = true;
+    version = snapshot.version; hydrated = true; snapshotUser = user;
     applyCloudContent(content);
     return true;
   } catch { return false; }
@@ -82,6 +86,9 @@ export async function pushContent(content: SharedContent): Promise<string | null
   if (saving) return "Алдыңғы сақтау аяқталғанша күтіңіз.";
   saving = true; ++requestSequence;
   try {
+    const { data: auth } = await supabase.auth.getSession();
+    if (!auth.session || auth.session.user.id !== snapshotUser) return "Контент әкімші ретінде әлі жүктелмеді. Бетті жаңартып, қайта сақтаңыз. Өзгерістер редакторда қалды.";
+    content = pickContent(content);
     const { data, error } = await supabase.rpc("save_academy_content", { _content: content as unknown as Json, _version: version });
     if (error) return error.message.includes("CONTENT_CONFLICT") ? "Контент басқа құрылғыда өзгертілді. Өзгерістеріңіз редакторда қалды. Бетті жаңартып, соңғы нұсқамен қайта сақтаңыз." : "Бұлтқа сақталмады. Интернетті және әкімші рұқсатын тексеріп, қайта сақтаңыз. Өзгерістер редакторда қалды.";
     version = data;
@@ -135,6 +142,11 @@ export async function deleteMedia(path: string) {
 export async function cleanupRemovedMedia(before: SharedContent, after: SharedContent) {
   const retained = mediaPaths(after);
   await Promise.all([...mediaPaths(before)].filter((p) => !retained.has(p)).map(deleteMedia));
+}
+/** Best-effort removal of uploaded files that no saved content references. */
+export async function deleteUnreferencedMedia(candidates: Iterable<string>, keep: SharedContent) {
+  const retained = mediaPaths(keep);
+  await Promise.allSettled([...new Set(candidates)].filter((p) => !retained.has(p)).map(deleteMedia));
 }
 export function useMediaUrl(path: string | undefined) {
   const [result, setResult] = useState<{ path: string | undefined; url: string | null; failed: boolean }>({ path: undefined, url: null, failed: false });

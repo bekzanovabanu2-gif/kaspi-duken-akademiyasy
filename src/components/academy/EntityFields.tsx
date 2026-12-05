@@ -1,6 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Bold, Heading2, ImagePlus, Italic, Link2, List, Plus, Trash2, Upload, X } from "lucide-react";
-import { toast } from "sonner";
+import { Bold, Heading2, ImagePlus, Italic, Link2, List, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDelete } from "./ui";
 import { uid, type AcademyState } from "@/lib/academy";
-import { MAX_FILE_BYTES, newQuestion, removeChoice, type Draft } from "@/lib/academy-editor";
+import { newQuestion, removeChoice, type Draft } from "@/lib/academy-editor";
 import { MediaUpload } from "./MediaUpload";
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -43,7 +42,6 @@ function FormattedContent({ value, onChange }: { value: string; onChange: (value
 }
 
 export function EntityFields({ draft, state, onChange, onBusy }: { draft: Draft; state: AcademyState; onChange: (draft: Draft) => void; onBusy: (busy: boolean) => void }) {
-  const fileInput = useRef<HTMLInputElement>(null);
   if (draft.kind === "modules") {
     const v = draft.value; const update = (value: typeof v) => onChange({ kind: "modules", value });
     return <Field label="Сипаттама"><Textarea value={v.description} onChange={(e) => update({ ...v, description: e.target.value })} rows={4} /></Field>;
@@ -71,32 +69,12 @@ export function EntityFields({ draft, state, onChange, onBusy }: { draft: Draft;
   }
   if (draft.kind === "materials") {
     const v = draft.value; const update = (value: typeof v) => onChange({ kind: "materials", value });
-    const upload = async (file: File | undefined) => {
-      if (!file) return;
-      if (file.size > MAX_FILE_BYTES) { toast.error("Файл көлемі 1 МБ-тан аспауы керек."); return; }
-      onBusy(true);
-      try {
-        const data = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("read"));
-          reader.onerror = () => reject(new Error("read")); reader.onabort = () => reject(new Error("read"));
-          reader.readAsDataURL(file);
-        });
-        update({ ...v, fileName: file.name, fileData: data });
-        toast("Файл қосылды. Өзгерістерді сақтаңыз.");
-      } catch { toast.error("Файл оқылмады. Қайта таңдап көріңіз."); }
-      finally { onBusy(false); }
-    };
     return <div className="space-y-4">
       <Field label="Сипаттама"><Textarea rows={3} value={v.description} onChange={(e) => update({ ...v, description: e.target.value })} /></Field>
       <Field label="Санат"><Input value={v.category} onChange={(e) => update({ ...v, category: e.target.value })} /></Field>
       <Field label="Материал URL"><Input type="url" value={v.url} onChange={(e) => update({ ...v, url: e.target.value })} /></Field>
+      {v.fileData && !v.filePath && <p className="text-sm text-muted-foreground">Бұрынғы файл: {v.fileName}. Барлық құрылғыда ашылуы үшін файлды қайта жүктеңіз.</p>}
       <MediaUpload label="Материал файлы" folder="files" fileName={v.fileName} onBusy={onBusy} onUploaded={(path, name) => { const { fileData: _data, ...rest } = v; update({ ...rest, filePath: path, fileName: name }); }} onRemove={() => { const { filePath: _path, fileData: _data, fileName: _name, ...rest } = v; update(rest); }} />
-      <div className="space-y-3 border-t pt-4"><h3 className="font-semibold">Файл · ең көбі 1 МБ</h3>
-        <input ref={fileInput} type="file" className="hidden" aria-label="Материал файлы" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
-        {v.fileData ? <div className="flex items-center gap-3"><span className="min-w-0 flex-1 break-words text-sm">{v.fileName}</span><ConfirmDelete title={v.fileName ?? "Файл"} onConfirm={() => { const { fileData: _data, fileName: _name, ...rest } = v; update(rest); }}><Button type="button" variant="ghost" size="icon" title="Файлды алып тастау" aria-label="Файлды алып тастау"><X /></Button></ConfirmDelete></div> : null}
-        <Button type="button" variant="outline" onClick={() => fileInput.current?.click()}><Upload />{v.fileData ? "Файлды ауыстыру" : "Файл таңдау"}</Button>
-      </div>
     </div>;
   }
   if (draft.kind === "quizzes") {

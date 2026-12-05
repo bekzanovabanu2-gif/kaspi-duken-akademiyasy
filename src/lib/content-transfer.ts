@@ -2,6 +2,7 @@ import type { AcademyState } from "./academy";
 
 export const CONTENT_KINDS = ["modules", "lessons", "materials", "quizzes", "announcements"] as const;
 export type SharedContent = Pick<AcademyState, typeof CONTENT_KINDS[number]>;
+export const pickContent = (s: SharedContent): SharedContent => ({ modules: s.modules, lessons: s.lessons, materials: s.materials, quizzes: s.quizzes, announcements: s.announcements });
 export const emptyContent = (): SharedContent => ({ modules: [], lessons: [], materials: [], quizzes: [], announcements: [] });
 
 /** Conflicting legacy IDs are copied, never silently overwritten. Module links follow the copy. */

@@ -68,7 +68,10 @@ export function setState(updater: (s: AcademyState) => AcademyState): boolean {
   return true;
 }
 
-export function resetState() { return setState(() => createDefaultState()); }
+/** Resets only this browser's progress and settings; shared cloud content is never replaced by samples. */
+export function resetState() {
+  return setState((s) => ({ ...createDefaultState(), modules: s.modules, lessons: s.lessons, materials: s.materials, quizzes: s.quizzes, announcements: s.announcements }));
+}
 
 /** Cloud is authoritative; a full browser cache must not undo a successful cloud save. */
 export function applyCloudContent(content: Pick<AcademyState, "modules" | "lessons" | "materials" | "quizzes" | "announcements">) {

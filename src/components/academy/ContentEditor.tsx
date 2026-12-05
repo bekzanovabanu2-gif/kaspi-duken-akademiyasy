@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, BookOpen, Eye, FileText, FolderKanban, ListChecks, Megaphone, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,13 +11,18 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { ConfirmDelete, EmptyState, PageHeader, SampleBadge } from "./ui";
 import { ContentPreview } from "./ContentPreview";
 import { EntityFields, Field } from "./EntityFields";
-import { setState, useAcademy, type AcademyState } from "@/lib/academy";
-import { clearLegacy, hydrateFromCloud, legacyContent, pushContent, useAdmin } from "@/lib/cloud-content";
-import { emptyContent, mergeLegacyContent } from "@/lib/content-transfer";
+import { getAcademyState, setState, useAcademy, type AcademyState } from "@/lib/academy";
+import { clearLegacy, deleteUnreferencedMedia, hydrateFromCloud, legacyContent, pushContent, useAdmin } from "@/lib/cloud-content";
+import { CONTENT_KINDS, emptyContent, mediaPaths, mergeLegacyContent, pickContent, type SharedContent } from "@/lib/content-transfer";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "@tanstack/react-router";
 import { CloudUpload, LogIn, LogOut, ShieldCheck } from "lucide-react";
-import { deleteEntity, newDraft, reorderEntity, saveDraft, STORAGE_FAILURE, validateDraft, type Draft, type EntityKind } from "@/lib/academy-editor";
+import { deleteEntity, newDraft, reorderEntity, saveDraft, validateDraft, type Draft, type EntityKind } from "@/lib/academy-editor";
+
+function draftMedia(draft: Draft): Set<string> {
+  // The single entity is placed in the list for its own kind.
+  return mediaPaths({ ...emptyContent(), [draft.kind]: [draft.value] } as SharedContent);
+}
 
 const sections = [
   { kind: "modules", label: "Модульдер", singular: "Модуль", icon: FolderKanban },
@@ -45,7 +50,7 @@ function AdminEditor({ email }: { email: string | null }) {
   const state = useAcademy();
   const [legacy, setLegacy] = useState(() => legacyContent());
   const migrate = async () => {
-    const next = mergeLegacyContent(state, legacy);
+    const next = mergeLegacyContent(pickContent(state), legacy);
     const err = await pushContent(next);
     if (err) { toast.error("Көшіру сәтсіз: " + err); return; }
     clearLegacy(); setLegacy(emptyContent()); await hydrateFromCloud();
@@ -57,7 +62,10 @@ function AdminEditor({ email }: { email: string | null }) {
   const [preview, setPreview] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const uploaded = useRef(new Set<string>());
+  const legacyCount = CONTENT_KINDS.reduce((n, k) => n + legacy[k].length, 0);
   const dirty = draft !== null && JSON.stringify(draft) !== baseline;
 
   useEffect(() => {
@@ -69,11 +77,17 @@ function AdminEditor({ email }: { email: string | null }) {
 
   const open = (item: Draft, asPreview = false) => {
     const copy = structuredClone(item);
+    uploaded.current = new Set();
     setDraft(copy); setBaseline(JSON.stringify(copy)); setPreview(asPreview); setError(null);
   };
+  const discardDraft = () => {
+    // Files uploaded into an abandoned draft are not referenced by any saved content.
+    void deleteUnreferencedMedia(uploaded.current, pickContent(getAcademyState()));
+    uploaded.current = new Set(); setDraft(null);
+  };
   const close = () => {
-    if (busy) return;
-    if (dirty) setDiscard(true); else setDraft(null);
+    if (busy || saving) return;
+    if (dirty) setDiscard(true); else discardDraft();
   };
   const validate = (item: Draft) => {
     const problem = validateDraft(item, state);
@@ -81,34 +95,34 @@ function AdminEditor({ email }: { email: string | null }) {
     if (problem) toast.error(problem);
     return !problem;
   };
-  const persist = (updater: Parameters<typeof setState>[0], message: string) => {
-    let next: AcademyState | null = null;
-    try {
-      if (!setState((s) => { next = updater(s); return next; })) { toast.error(STORAGE_FAILURE); return false; }
-    } catch { toast.error(STORAGE_FAILURE); return false; }
-    const n = next as AcademyState | null;
-    if (n && (n.modules !== state.modules || n.lessons !== state.lessons)) {
-      const id = toast.loading("Бұлтқа сақталуда…");
-      void pushContent(n).then((err) => {
-        if (err) toast.error("Бұлтқа сақталмады — оқушылар әзірге көрмейді. Қайта сақтап көріңіз.", { id });
-        else toast.success(message + " · барлық оқушыларға қолжетімді", { id });
-      });
-    } else toast.success(message);
-    return true;
+  /** Cloud first: nothing changes in the editor and no success is shown until the database save commits. */
+  const persist = async (updater: (s: AcademyState) => AcademyState, message: string): Promise<string | null> => {
+    if (saving) return "Алдыңғы сақтау аяқталғанша күтіңіз.";
+    const before = getAcademyState();
+    const next = updater(before);
+    setSaving(true);
+    const id = toast.loading("Бұлтқа сақталуда…");
+    const err = await pushContent(pickContent(next));
+    setSaving(false);
+    if (err) { toast.error(err, { id }); return err; }
+    setState((s) => ({ ...s, progress: next.progress }));
+    toast.success(`${message} · барлық құрылғыларда көрінеді`, { id });
+    void deleteUnreferencedMedia([...mediaPaths(pickContent(before)), ...uploaded.current], pickContent(next));
+    return null;
   };
-  const save = () => {
-    if (!draft || busy || !validate(draft)) return;
+  const save = async () => {
+    if (!draft || busy || saving || !validate(draft)) return;
     if (draft.value.published && !preview) { setPreview(true); return; }
-    if (persist((s) => saveDraft(s, draft), draft.value.published ? "Жарияланды және сақталды" : "Жоба сақталды")) setDraft(null);
-    else setError(STORAGE_FAILURE);
+    const err = await persist((s) => saveDraft(s, draft), draft.value.published ? "Жарияланды және сақталды" : "Жоба сақталды");
+    if (err) setError(err); else { uploaded.current = new Set(); setDraft(null); }
   };
   const details = sections.find((s) => s.kind === draft?.kind);
 
   return <div className="min-w-0">
     <PageHeader title="Контентті басқару" subtitle="Модульдер, сабақтар, материалдар, тесттер және хабарландырулар." />
     <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4 text-success" />Әкімші: {email}<Button variant="ghost" size="sm" onClick={() => void supabase.auth.signOut()}><LogOut />Шығу</Button></div>
-    <p className="mb-5 rounded-md border bg-muted/50 p-3 text-xs text-muted-foreground">Модульдер мен сабақтар (бейнелерімен) бұлтта сақталады және барлық оқушыларға көрінеді. Материалдар, тесттер мен хабарландырулар әзірге осы браузерде ғана сақталады.</p>
-    {(legacy.modules.length > 0 || legacy.lessons.length > 0) && <div className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-gold/50 bg-gold-soft p-3 text-sm"><span className="flex-1">Бұл браузерде бұрын қосылған {legacy.modules.length} модуль және {legacy.lessons.length} сабақ бар.</span><Button size="sm" onClick={() => void migrate()}><CloudUpload />Бұлтқа көшіру</Button></div>}
+    <p className="mb-5 rounded-md border bg-muted/50 p-3 text-xs text-muted-foreground">Барлық контент бұлтта сақталады. Жарияланған модульдер, сабақтар, материалдар, тесттер мен хабарландырулар барлық оқушыға көрінеді; жобалар тек әкімшіге көрінеді.</p>
+    {legacyCount > 0 && <div className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-gold/50 bg-gold-soft p-3 text-sm"><span className="flex-1">Бұл браузерде бұрын қосылған {legacyCount} элемент бар (модуль, сабақ, материал, тест, хабарландыру).</span><Button size="sm" disabled={saving} onClick={() => void migrate()}><CloudUpload />Бұлтқа көшіру</Button></div>}
     <Tabs value={kind} onValueChange={(value) => { const section = sections.find((s) => s.kind === value); if (section) setKind(section.kind); }}>
       <div className="mb-6 overflow-x-auto border-b pb-3"><TabsList className="h-auto w-max justify-start gap-1 bg-muted p-1">{sections.map((s) => <TabsTrigger key={s.kind} value={s.kind} className="gap-2 px-3 py-2"><s.icon className="size-4" />{s.label}<span className="text-xs text-muted-foreground">{state[s.kind].length}</span></TabsTrigger>)}</TabsList></div>
       {sections.map((s) => {
@@ -126,14 +140,14 @@ function AdminEditor({ email }: { email: string | null }) {
                   {s.kind === "modules" && <p className="mt-1 text-xs text-muted-foreground">{state.lessons.filter((l) => l.moduleId === value.id).length} сабақ</p>}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1">
-                  {(s.kind === "modules" || s.kind === "lessons") && <><Button variant="ghost" size="icon" disabled={i === 0} title="Жоғары жылжыту" aria-label={`${value.title}: жоғары`} onClick={() => persist((st) => reorderEntity(st, s.kind, value.id, -1), "Реті сақталды")}><ArrowUp /></Button><Button variant="ghost" size="icon" disabled={i === list.length - 1} title="Төмен жылжыту" aria-label={`${value.title}: төмен`} onClick={() => persist((st) => reorderEntity(st, s.kind, value.id, 1), "Реті сақталды")}><ArrowDown /></Button><span className="mx-1 h-5 w-px bg-border" /></>}
-                  <Switch checked={value.published !== false} aria-label={`${value.title}: жариялау`} title="Жариялау" onCheckedChange={(checked) => {
+                  {(s.kind === "modules" || s.kind === "lessons") && <><Button variant="ghost" size="icon" disabled={i === 0 || saving} title="Жоғары жылжыту" aria-label={`${value.title}: жоғары`} onClick={() => void persist((st) => reorderEntity(st, s.kind, value.id, -1), "Реті сақталды")}><ArrowUp /></Button><Button variant="ghost" size="icon" disabled={i === list.length - 1 || saving} title="Төмен жылжыту" aria-label={`${value.title}: төмен`} onClick={() => void persist((st) => reorderEntity(st, s.kind, value.id, 1), "Реті сақталды")}><ArrowDown /></Button><span className="mx-1 h-5 w-px bg-border" /></>}
+                  <Switch disabled={saving} checked={value.published !== false} aria-label={`${value.title}: жариялау`} title="Жариялау" onCheckedChange={(checked) => {
                     if (checked) { if (validate(item)) open(publish(item, true), true); else open(item); }
-                    else persist((st) => saveDraft(st, publish(item, false)), "Жариялаудан алынды");
+                    else void persist((st) => saveDraft(st, publish(item, false)), "Жариялаудан алынды");
                   }} />
                   <Button variant="ghost" size="icon" title="Алдын ала қарау" aria-label={`${value.title}: алдын ала қарау`} onClick={() => { if (validate(item)) open(item, true); else open(item); }}><Eye /></Button>
                   <Button variant="ghost" size="icon" title="Өңдеу" aria-label={`${value.title}: өңдеу`} onClick={() => open(item)}><Pencil /></Button>
-                  <ConfirmDelete title={s.kind === "modules" ? `${value.title} (сабақтар жойылмайды, модульсіз қалады)` : value.title} onConfirm={() => persist((st) => deleteEntity(st, s.kind, value.id), "Жойылды")}><Button variant="ghost" size="icon" title="Жою" aria-label={`${value.title}: жою`} className="text-destructive"><Trash2 /></Button></ConfirmDelete>
+                  <ConfirmDelete title={s.kind === "modules" ? `${value.title} (сабақтар жойылмайды, модульсіз қалады)` : value.title} onConfirm={() => void persist((st) => deleteEntity(st, s.kind, value.id), "Жойылды")}><Button variant="ghost" size="icon" title="Жою" aria-label={`${value.title}: жою`} className="text-destructive"><Trash2 /></Button></ConfirmDelete>
                 </div>
               </article>;
             })}
@@ -144,12 +158,12 @@ function AdminEditor({ email }: { email: string | null }) {
     <Dialog open={draft !== null} onOpenChange={(isOpen) => { if (!isOpen) close(); }}>
       <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-lg p-0" onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}>
         <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12 text-left"><DialogTitle>{preview ? "Алдын ала қарау" : `${details?.singular ?? "Контент"} редакторы`}</DialogTitle><DialogDescription>{draft?.value.published ? "Жарияланған" : "Жоба"}{draft && "sample" in draft.value && draft.value.sample ? " · Үлгі" : ""}</DialogDescription></DialogHeader>
-        {draft && <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); save(); }}>
+        {draft && <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
             {error && <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
             {preview ? <ContentPreview draft={draft} state={state} /> : <fieldset className="min-w-0 space-y-5">
               <Field label="Атауы *"><Input required autoFocus value={draft.value.title} onChange={(e) => setDraft({ ...draft, value: { ...draft.value, title: e.target.value } } as Draft)} /></Field>
-              <EntityFields draft={draft} state={state} onChange={(next) => { setDraft(next); setError(null); }} onBusy={setBusy} />
+              <EntityFields draft={draft} state={state} onChange={(next) => { draftMedia(next).forEach((p) => uploaded.current.add(p)); setDraft(next); setError(null); }} onBusy={setBusy} />
               <div className="flex items-center justify-between gap-3 border-t pt-4"><Label htmlFor="publish-content">Жариялау</Label><Switch id="publish-content" checked={draft.value.published !== false} onCheckedChange={(checked) => setDraft(publish(draft, checked))} /></div>
               {draft.kind === "lessons" && state.modules.some((m) => draft.kind === "lessons" && m.id === draft.value.moduleId && m.published === false) && <p className="text-sm text-muted-foreground">Бұл модуль жарияланбаған. Сабақ модуль жарияланғаннан кейін көрінеді.</p>}
             </fieldset>}
@@ -157,11 +171,11 @@ function AdminEditor({ email }: { email: string | null }) {
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-background px-5 py-4">
             <Button type="button" variant="ghost" disabled={busy} onClick={close}>Бас тарту</Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => { if (preview) setPreview(false); else if (validate(draft)) setPreview(true); }}>{preview ? <Pencil /> : <Eye />}{preview ? "Өңдеу" : "Алдын ала қарау"}</Button>
-            <Button type="submit" disabled={busy}><Save />{busy ? "Файл жүктелуде…" : draft.value.published ? "Жариялау және сақтау" : "Сақтау"}</Button>
+            <Button type="submit" disabled={busy || saving}><Save />{busy ? "Файл жүктелуде…" : saving ? "Сақталуда…" : draft.value.published ? "Жариялау және сақтау" : "Сақтау"}</Button>
           </div>
         </form>}
       </DialogContent>
     </Dialog>
-    <AlertDialog open={discard} onOpenChange={setDiscard}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Өзгерістерді сақтамай жабу керек пе?</AlertDialogTitle><AlertDialogDescription>Сақталмаған өзгерістер жойылады. Бұрын сақталған контент өзгермейді.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Өңдеуді жалғастыру</AlertDialogCancel><AlertDialogAction onClick={() => { setDraft(null); setDiscard(false); }}>Сақтамай жабу</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={discard} onOpenChange={setDiscard}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Өзгерістерді сақтамай жабу керек пе?</AlertDialogTitle><AlertDialogDescription>Сақталмаған өзгерістер жойылады. Бұрын сақталған контент өзгермейді.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Өңдеуді жалғастыру</AlertDialogCancel><AlertDialogAction onClick={() => { discardDraft(); setDiscard(false); }}>Сақтамай жабу</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }

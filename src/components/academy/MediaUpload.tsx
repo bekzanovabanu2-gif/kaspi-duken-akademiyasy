@@ -30,18 +30,18 @@ export function MediaUpload({ label, folder, fileName, onUploaded, onRemove, onB
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {busy && <div className="space-y-2" aria-live="polite"><div className="flex justify-between text-sm"><span>Жүктелуде…</span><span>{percent}%</span></div><Progress value={percent} aria-label="Жүктеу барысы" /><Button type="button" variant="outline" size="sm" onClick={() => controller.current?.abort()}><X />Жүктеуді тоқтату</Button></div>}
     <div className="flex flex-wrap gap-2">
-      <input
-        ref={fileInput}
-        type="file"
-        aria-label={label}
-        disabled={busy}
-        className="sr-only"
-        accept={folder === "videos" ? ".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" : undefined}
-        onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }}
-      />
-      <Button type="button" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}>
-        <Upload />{label}
-      </Button>
+      <label className={`inline-flex h-10 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm transition-colors ${busy ? "pointer-events-none opacity-50" : "cursor-pointer hover:bg-accent hover:text-accent-foreground"}`}>
+        <input
+          ref={fileInput}
+          type="file"
+          aria-label={label}
+          disabled={busy}
+          className="sr-only"
+          accept={folder === "videos" ? ".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" : undefined}
+          onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }}
+        />
+        <Upload className="size-4" />{label}
+      </label>
       {fileName && onRemove && <Button type="button" variant="ghost" disabled={busy} onClick={onRemove}><X />Алып тастау</Button>}
     </div>
     {percent === 100 && !busy && !error && <p className="text-sm text-success">Файл жүктелді. Өзгерістерді сақтаңыз.</p>}

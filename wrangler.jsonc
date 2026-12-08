@@ -1,8 +1,8 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "kaspi-duken-akademiyasy",
-  "main": "@tanstack/react-start/server-entry",
-  "compatibility_date": "2026-12-05",
+  "main": "src/server.ts",
+  "compatibility_date": "2026-12-08",
   "observability": {
     "enabled": true
   }

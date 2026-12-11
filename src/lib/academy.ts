@@ -41,7 +41,7 @@ export function createDefaultState(): AcademyState {
     announcements: [{ id: "sample-ann", title: "Үлгі хабарландыру", body: "Оқушыларға арналған жаңалықтарды осында жариялаңыз. Бұл үлгіні өңдеуге не жоюға болады.", date: new Date(0).toISOString(), published: true, sample: true }],
     progress: { lessons: {}, quizzes: {} },
     activity: [],
-    settings: { courseTitle: "Kaspi Дүкен Академиясы", instructor: "", accent: "burgundy" },
+    settings: { courseTitle: "Каспий Академия", instructor: "", accent: "burgundy" },
   };
 }
 

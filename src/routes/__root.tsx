@@ -129,13 +129,18 @@ function RootComponent() {
   useEffect(() => {
     void hydrateFromCloud();
     void refreshAdmin();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      void hydrateFromCloud();
-      void refreshAdmin();
-      void router.invalidate();
+      // Auth callbacks run under the auth lock; start new auth calls after it releases.
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void hydrateFromCloud();
+        void refreshAdmin();
+        void router.invalidate();
+      }, 0);
     });
-    return () => data.subscription.unsubscribe();
+    return () => { clearTimeout(timer); data.subscription.unsubscribe(); };
   }, [router]);
 
   return (

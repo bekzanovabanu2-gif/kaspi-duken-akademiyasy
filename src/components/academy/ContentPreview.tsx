@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CheckCircle2, Download, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LessonView } from "./LessonView";
+import { StoredMediaLink } from "./StoredMediaLink";
 import { RichText, SampleBadge } from "./ui";
 import { scoreQuiz, type AcademyState, type Quiz } from "@/lib/academy";
 import { type Draft } from "@/lib/academy-editor";
@@ -26,7 +27,7 @@ export function ContentPreview({ draft, state }: { draft: Draft; state: AcademyS
     {"sample" in draft.value && draft.value.sample && <SampleBadge />}
     <h2 className="text-2xl font-semibold">{draft.value.title}</h2>
     {draft.kind === "announcements" ? <RichText source={draft.value.body} /> : <p className="whitespace-pre-wrap text-muted-foreground">{draft.value.description}</p>}
-    {draft.kind === "materials" && <><p className="text-sm text-muted-foreground">{draft.value.category}</p><Button asChild variant="outline"><a href={draft.value.fileData || draft.value.url} target="_blank" rel="noreferrer" download={draft.value.fileData ? draft.value.fileName : undefined}>{draft.value.fileData ? <Download /> : <ExternalLink />}{draft.value.fileData ? "Жүктеу" : "Ашу"}</a></Button></>}
+    {draft.kind === "materials" && <><p className="text-sm text-muted-foreground">{draft.value.category}</p>{draft.value.filePath ? <StoredMediaLink path={draft.value.filePath} title={draft.value.fileName || draft.value.title} /> : (draft.value.fileData || draft.value.url) && <Button asChild variant="outline"><a href={draft.value.fileData || draft.value.url} target="_blank" rel="noreferrer" download={draft.value.fileData ? draft.value.fileName : undefined}>{draft.value.fileData ? <Download /> : <ExternalLink />}{draft.value.fileData ? "Жүктеу" : "Ашу"}</a></Button>}</>}
     {draft.kind === "modules" && <ul className="space-y-2 border-t pt-4">{state.lessons.filter((l) => l.moduleId === draft.value.id && l.published).map((l) => <li key={l.id} className="text-sm">{l.title} · {l.duration} мин</li>)}</ul>}
   </article>;
 }

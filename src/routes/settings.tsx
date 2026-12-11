@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { ConfirmDelete, PageHeader } from "@/components/academy/ui";
 import { Disclaimer } from "@/components/academy/AppShell";
 import { resetState, setState, useAcademy, type Accent } from "@/lib/academy";
 import { cn } from "@/lib/utils";
+import { useAdmin } from "@/lib/cloud-content";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [
@@ -27,6 +28,7 @@ const accents: { id: Accent; label: string }[] = [
 
 function SettingsPage() {
   const s = useAcademy();
+  const auth = useAdmin();
   const [title, setTitle] = useState(s.settings.courseTitle);
   const [inst, setInst] = useState(s.settings.instructor);
   useEffect(() => { setTitle(s.settings.courseTitle); setInst(s.settings.instructor); }, [s.settings.courseTitle, s.settings.instructor]);
@@ -37,6 +39,7 @@ function SettingsPage() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Баптаулар" />
+      <Button asChild variant="outline" className="mb-5"><Link to={auth.admin ? "/admin" : "/auth"}>{auth.admin ? "Контентті басқару" : "Әкімші ретінде кіру"}</Link></Button>
       <section className="card-surface space-y-4 p-5 md:p-6">
         <h2 className="text-lg font-semibold">Жалпы</h2>
         <div className="space-y-1.5"><Label htmlFor="ct">Курс атауы</Label><Input id="ct" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} /></div>
@@ -56,9 +59,9 @@ function SettingsPage() {
       </section>
       <section className="mt-5 rounded-2xl border border-destructive/30 bg-destructive/5 p-5 md:p-6">
         <h2 className="text-lg font-semibold">Бастапқы күйге қайтару</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Барлық қосылған контент, прогресс және баптаулар өшіріліп, тек үлгі элементтер қалады.</p>
-        <ConfirmDelete title="барлық контент пен прогресс" onConfirm={() => { resetState(); toast.success("Бастапқы күйге қайтарылды"); }}>
-          <Button variant="destructive" className="mt-4"><RotateCcw />Демо контентті қалпына келтіру</Button>
+        <p className="mt-1 text-sm text-muted-foreground">Тек осы браузердегі прогресс пен баптаулар қалпына келеді. Бұлттағы сабақтар мен басқа контент өзгермейді.</p>
+        <ConfirmDelete title="осы браузердегі прогресс пен баптаулар" onConfirm={() => { if (resetState()) toast.success("Бастапқы күйге қайтарылды"); else toast.error("Қалпына келтіру мүмкін болмады"); }}>
+          <Button variant="destructive" className="mt-4"><RotateCcw />Прогресс пен баптауларды қалпына келтіру</Button>
         </ConfirmDelete>
       </section>
       <Disclaimer className="mt-6" />

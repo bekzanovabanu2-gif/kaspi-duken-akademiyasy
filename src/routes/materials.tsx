@@ -4,6 +4,7 @@ import { Download, ExternalLink, FileText, Library, Search } from "lucide-react"
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { EmptyState, PageHeader, SampleBadge } from "@/components/academy/ui";
+import { StoredMediaLink } from "@/components/academy/StoredMediaLink";
 import { useAcademy } from "@/lib/academy";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ function Materials() {
                     <h3 className="font-sans font-semibold">{m.title}</h3>
                     {m.description && <p className="mt-1 flex-1 text-sm text-muted-foreground">{m.description}</p>}
                     <div className="mt-3 flex items-center justify-between"><span className="text-xs text-muted-foreground">{m.category}</span>
-                      {href && <a href={href} target="_blank" rel="noreferrer" download={m.fileData ? m.fileName : undefined} className="flex items-center gap-1.5 text-sm font-semibold text-primary">{m.fileData ? <><Download className="size-4" />Жүктеу</> : <><ExternalLink className="size-4" />Ашу</>}</a>}
+                      {m.filePath ? <StoredMediaLink path={m.filePath} title={m.fileName || m.title} /> : href && <a href={href} target="_blank" rel="noreferrer" download={m.fileData ? m.fileName : undefined} className="flex items-center gap-1.5 text-sm font-semibold text-primary">{m.fileData ? <><Download className="size-4" />Жүктеу</> : <><ExternalLink className="size-4" />Ашу</>}</a>}
                     </div>
                   </div>
                 );

@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import { BookOpen, FolderKanban, GraduationCap, Home, Library, PenSquare, Settings, Target, TrendingUp } from "lucide-react";
 import { useAcademy } from "@/lib/academy";
+import { useAdmin } from "@/lib/cloud-content";
 import { cn } from "@/lib/utils";
 
 const nav = [
@@ -24,6 +25,7 @@ export function Disclaimer({ className }: { className?: string }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const s = useAcademy();
+  const auth = useAdmin();
   const path = useRouterState({ select: (r) => r.location.pathname });
   useEffect(() => { document.documentElement.dataset["accent"] = s.settings.accent; }, [s.settings.accent]);
   const active = (to: string) => (to === "/" ? path === "/" : path.startsWith(to));
@@ -43,10 +45,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <Link to="/admin" className={cn("mb-4 flex items-center gap-3 rounded-xl border border-gold/50 px-3 py-2.5 text-sm font-semibold transition-colors",
+        {auth.admin && <Link to="/admin" className={cn("mb-4 flex items-center gap-3 rounded-xl border border-gold/50 px-3 py-2.5 text-sm font-semibold transition-colors",
           active("/admin") ? "bg-primary text-primary-foreground" : "bg-gold-soft text-foreground hover:bg-gold-soft/70")}>
           <PenSquare className="size-[18px]" />Контентті басқару
-        </Link>
+        </Link>}
         <Disclaimer className="px-2" />
       </aside>
 
@@ -55,10 +57,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-hero text-primary-foreground"><GraduationCap className="size-[18px]" /></div>
           <span className="truncate font-display text-base font-semibold">{s.settings.courseTitle}</span>
         </Link>
-        <Link to="/admin" aria-label="Контентті басқару" className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-gold/50 px-3 py-1.5 text-xs font-semibold",
+        {auth.admin && <Link to="/admin" aria-label="Контентті басқару" className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-gold/50 px-3 py-1.5 text-xs font-semibold",
           active("/admin") ? "bg-primary text-primary-foreground" : "bg-gold-soft")}>
           <PenSquare className="size-3.5" />Басқару
-        </Link>
+        </Link>}
       </header>
 
       <main className="pb-safe lg:pl-64 lg:pb-10">

@@ -14,7 +14,7 @@ function StoredVideo({ path, title }: { path: string; title: string }) {
       <p>{failed ? "Бейне файлы табылмады немесе оған қолжетімділік жоқ." : "Бейне ойнатылмады. Интернетті тексеріңіз; бұл құрылғы бейне кодегін қолдамауы мүмкін."}</p>
       <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => { setPlaybackError(false); retry(); }}><RefreshCw />Қайта жүктеу</Button>
       {url && <a href={url} target="_blank" rel="noreferrer" className="ml-3 underline">Бейнені ашу</a>}
-    </div> : url ? <video key={url} src={url} controls playsInline preload="metadata" aria-label={title} className="aspect-video w-full rounded-2xl border bg-muted" onError={() => setPlaybackError(true)} /> : <div className="grid aspect-video place-items-center rounded-2xl border bg-muted text-sm text-muted-foreground" role="status">Бейне жүктелуде…</div>}
+    </div> : url ? <video key={url} src={url} controls controlsList="nodownload" playsInline preload="metadata" aria-label={title} className="aspect-video w-full rounded-2xl border bg-muted" onError={() => setPlaybackError(true)} /> : <div className="grid aspect-video place-items-center rounded-2xl border bg-muted text-sm text-muted-foreground" role="status">Бейне жүктелуде…</div>}
   </div>;
 }
 

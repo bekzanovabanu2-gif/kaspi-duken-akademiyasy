@@ -34,7 +34,7 @@ export function LessonView({ lesson, moduleTitle }: { lesson: Lesson; moduleTitl
         {lesson.description && <p className="mt-2 text-muted-foreground">{lesson.description}</p>}
       </div>
       {lesson.videoPath && <StoredVideo key={lesson.videoPath} path={lesson.videoPath} title={lesson.title} />}
-      {lesson.videoUrl && (embed ? (
+      {!lesson.videoPath && lesson.videoUrl && (embed ? (
         <div className="aspect-video overflow-hidden rounded-2xl border bg-muted"><iframe src={embed} title={lesson.title} className="size-full" allowFullScreen allow="accelerometer; encrypted-media; picture-in-picture" /></div>
       ) : (
         <a href={lesson.videoUrl} target="_blank" rel="noreferrer" className="card-surface flex items-center gap-3 p-4 text-sm font-semibold text-primary"><PlayCircle className="size-6" />Бейнесабақты ашу<ExternalLink className="ml-auto size-4" /></a>

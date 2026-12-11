@@ -43,7 +43,21 @@ export function ContentEditor() {
   if (!auth.admin) return <div className="mx-auto max-w-md py-10"><EmptyState icon={ShieldCheck} title={auth.email ? "Әкімші рұқсаты жоқ" : "Әкімші ретінде кіріңіз"}
     text={auth.email ? `${auth.email} аккаунтында контентті басқару рұқсаты жоқ.` : "Сабақтар мен бейнелерді тек әкімші қоса алады."}
     action={auth.email ? <Button variant="outline" onClick={() => void supabase.auth.signOut()}><LogOut />Шығу</Button> : <Button asChild><Link to="/auth"><LogIn />Кіру</Link></Button>} /></div>;
-  return <AdminEditor email={auth.email} />;
+  return <ReadyAdminEditor key={auth.email} email={auth.email} />;
+}
+
+function ReadyAdminEditor({ email }: { email: string | null }) {
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    void hydrateFromCloud().then((ok) => { if (live) { setReady(ok); setFailed(!ok); } });
+    return () => { live = false; };
+  }, [attempt]);
+  if (!ready) return <div className="py-16 text-center text-sm text-muted-foreground">{failed ? <><p role="alert">Бұлттағы контент жүктелмеді. Интернет пен браузер жадын тексеріңіз. Бұрынғы контент өзгерген жоқ.</p><Button variant="outline" className="mt-4" onClick={() => setAttempt((n) => n + 1)}>Қайта жүктеу</Button></> : "Контент жүктелуде…"}</div>;
+  return <AdminEditor email={email} />;
 }
 
 function AdminEditor({ email }: { email: string | null }) {

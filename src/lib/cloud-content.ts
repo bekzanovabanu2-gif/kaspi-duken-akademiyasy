@@ -177,13 +177,16 @@ type AdminStatus = { loading: boolean; email: string | null; admin: boolean };
 let adminStatus: AdminStatus = { loading: true, email: null, admin: false };
 const adminListeners = new Set<() => void>();
 const serverAdminStatus: AdminStatus = { loading: true, email: null, admin: false };
+let adminSequence = 0;
 export async function refreshAdmin() {
+  const sequence = ++adminSequence;
   adminStatus = { loading: true, email: null, admin: false }; adminListeners.forEach((l) => l());
   try {
     const { data } = await supabase.auth.getUser(); const user = data.user;
     const role = user ? await supabase.rpc("has_role", { _user_id: user.id, _role: "admin" }) : null;
+    if (sequence !== adminSequence) return;
     adminStatus = { loading: false, email: user?.email ?? null, admin: role?.data === true };
-  } catch { adminStatus = { loading: false, email: null, admin: false }; }
+  } catch { if (sequence !== adminSequence) return; adminStatus = { loading: false, email: null, admin: false }; }
   adminListeners.forEach((l) => l());
 }
 export function useAdmin() {

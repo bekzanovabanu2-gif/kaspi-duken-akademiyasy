@@ -34,3 +34,5 @@ use the editor.
 - Treat missing publication flags on legacy modules and materials as published; use shared visibility helpers to hide unpublished modules and their lessons consistently.
 - Shared content uses an RLS-filtered snapshot and version-checked transactional database save; preserve legacy browser backups before hydration to prevent lost content.
 - Stored lesson videos use short-lived signed URLs and the same HTML5 player in learner views and editor previews so private storage remains usable without public buckets.
+- Defer auth-dependent calls out of auth change callbacks and hydrate the admin snapshot before mounting the editor to avoid auth locks and incomplete replacement saves.
+- Use the official Netlify Vite adapter only when NETLIFY=true, with Nitro disabled there; retain the managed adapter for Lovable preview builds so both environments remain supported.

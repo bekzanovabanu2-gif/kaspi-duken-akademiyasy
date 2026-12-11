@@ -33,7 +33,7 @@ export function MediaUpload({ label, folder, fileName, onUploaded, onRemove, onB
       <input
         ref={fileInput}
         type="file"
-        aria-label={label}
+        aria-label={`${label}: файл таңдау`}
         disabled={busy}
         className="sr-only"
         accept={folder === "videos" ? ".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm" : undefined}

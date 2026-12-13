@@ -17,6 +17,7 @@ import { Route as MaterialsRouteImport } from './routes/materials'
 import { Route as ModulesRouteImport } from './routes/modules'
 import { Route as PracticeRouteImport } from './routes/practice'
 import { Route as ProgressRouteImport } from './routes/progress'
+import { Route as ScheduleRouteImport } from './routes/schedule'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as LessonsIndexRouteImport } from './routes/lessons.index'
 import { Route as LessonsLessonIdRouteImport } from './routes/lessons.$lessonId'
@@ -61,6 +62,11 @@ const ProgressRoute = ProgressRouteImport.update({
   path: '/progress',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScheduleRoute = ScheduleRouteImport.update({
+  id: '/schedule',
+  path: '/schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/modules': typeof ModulesRoute
   '/practice': typeof PracticeRoute
   '/progress': typeof ProgressRoute
+  '/schedule': typeof ScheduleRoute
   '/settings': typeof SettingsRoute
   '/lessons/$lessonId': typeof LessonsLessonIdRoute
   '/lessons/': typeof LessonsIndexRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/modules': typeof ModulesRoute
   '/practice': typeof PracticeRoute
   '/progress': typeof ProgressRoute
+  '/schedule': typeof ScheduleRoute
   '/settings': typeof SettingsRoute
   '/lessons/$lessonId': typeof LessonsLessonIdRoute
   '/lessons': typeof LessonsIndexRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/modules': typeof ModulesRoute
   '/practice': typeof PracticeRoute
   '/progress': typeof ProgressRoute
+  '/schedule': typeof ScheduleRoute
   '/settings': typeof SettingsRoute
   '/lessons/$lessonId': typeof LessonsLessonIdRoute
   '/lessons/': typeof LessonsIndexRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/modules'
     | '/practice'
     | '/progress'
+    | '/schedule'
     | '/settings'
     | '/lessons/$lessonId'
     | '/lessons/'
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/modules'
     | '/practice'
     | '/progress'
+    | '/schedule'
     | '/settings'
     | '/lessons/$lessonId'
     | '/lessons'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/modules'
     | '/practice'
     | '/progress'
+    | '/schedule'
     | '/settings'
     | '/lessons/$lessonId'
     | '/lessons/'
@@ -166,6 +178,7 @@ export interface RootRouteChildren {
   ModulesRoute: typeof ModulesRoute
   PracticeRoute: typeof PracticeRoute
   ProgressRoute: typeof ProgressRoute
+  ScheduleRoute: typeof ScheduleRoute
   SettingsRoute: typeof SettingsRoute
 }
 
@@ -227,6 +240,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProgressRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/schedule': {
+      id: '/schedule'
+      path: '/schedule'
+      fullPath: '/schedule'
+      preLoaderRoute: typeof ScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -273,6 +293,7 @@ const rootRouteChildren: RootRouteChildren = {
   ModulesRoute: ModulesRoute,
   PracticeRoute: PracticeRoute,
   ProgressRoute: ProgressRoute,
+  ScheduleRoute: ScheduleRoute,
   SettingsRoute: SettingsRoute,
 }
 export const routeTree = rootRouteImport

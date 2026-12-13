@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { BookOpen, FolderKanban, GraduationCap, Home, Library, PenSquare, Settings, Target, TrendingUp } from "lucide-react";
+import { BookOpen, CalendarDays, FolderKanban, GraduationCap, Home, Library, PenSquare, Settings, Target, TrendingUp } from "lucide-react";
 import { useAcademy } from "@/lib/academy";
 import { useAdmin } from "@/lib/cloud-content";
 import { cn } from "@/lib/utils";
@@ -45,10 +45,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        {auth.admin && <Link to="/admin" className={cn("mb-4 flex items-center gap-3 rounded-xl border border-gold/50 px-3 py-2.5 text-sm font-semibold transition-colors",
-          active("/admin") ? "bg-primary text-primary-foreground" : "bg-gold-soft text-foreground hover:bg-gold-soft/70")}>
-          <PenSquare className="size-[18px]" />Контентті басқару
-        </Link>}
+        {auth.admin && <div className="mb-4 space-y-2">
+          <Link to="/schedule" className={cn("flex items-center gap-3 rounded-xl border border-gold/50 px-3 py-2.5 text-sm font-semibold transition-colors",
+            active("/schedule") ? "bg-primary text-primary-foreground" : "bg-gold-soft text-foreground hover:bg-gold-soft/70")}>
+            <CalendarDays className="size-[18px]" />Сабақ кестесі
+          </Link>
+          <Link to="/admin" className={cn("flex items-center gap-3 rounded-xl border border-gold/50 px-3 py-2.5 text-sm font-semibold transition-colors",
+            active("/admin") ? "bg-primary text-primary-foreground" : "bg-gold-soft text-foreground hover:bg-gold-soft/70")}>
+            <PenSquare className="size-[18px]" />Контентті басқару
+          </Link>
+        </div>}
         <Disclaimer className="px-2" />
       </aside>
 
@@ -57,10 +63,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="grid size-9 shrink-0 place-items-center rounded-xl bg-hero text-primary-foreground"><GraduationCap className="size-[18px]" /></div>
           <span className="truncate font-display text-base font-semibold">{s.settings.courseTitle}</span>
         </Link>
-        {auth.admin && <Link to="/admin" aria-label="Контентті басқару" className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-gold/50 px-3 py-1.5 text-xs font-semibold",
-          active("/admin") ? "bg-primary text-primary-foreground" : "bg-gold-soft")}>
-          <PenSquare className="size-3.5" />Басқару
-        </Link>}
+        {auth.admin && <div className="flex shrink-0 items-center gap-2">
+          <Link to="/schedule" aria-label="Сабақ кестесі" title="Сабақ кестесі" className={cn("grid size-8 place-items-center rounded-full border border-gold/50",
+            active("/schedule") ? "bg-primary text-primary-foreground" : "bg-gold-soft")}><CalendarDays className="size-4" /></Link>
+          <Link to="/admin" aria-label="Контентті басқару" className={cn("flex shrink-0 items-center gap-1.5 rounded-full border border-gold/50 px-3 py-1.5 text-xs font-semibold",
+            active("/admin") ? "bg-primary text-primary-foreground" : "bg-gold-soft")}>
+            <PenSquare className="size-3.5" />Басқару
+          </Link>
+        </div>}
       </header>
 
       <main className="pb-safe lg:pl-64 lg:pb-10">

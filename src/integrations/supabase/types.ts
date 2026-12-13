@@ -188,6 +188,52 @@ export type Database = {
         }
         Relationships: []
       }
+      lesson_schedules: {
+        Row: {
+          created_at: string
+          format: string
+          id: string
+          lesson_date: string
+          note: string
+          payment_status: string
+          phone: string
+          start_time: string
+          status: string
+          student_name: string
+          topic: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          format?: string
+          id?: string
+          lesson_date: string
+          note?: string
+          payment_status?: string
+          phone?: string
+          start_time: string
+          status?: string
+          student_name: string
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          format?: string
+          id?: string
+          lesson_date?: string
+          note?: string
+          payment_status?: string
+          phone?: string
+          start_time?: string
+          status?: string
+          student_name?: string
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string

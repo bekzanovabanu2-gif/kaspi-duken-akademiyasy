@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptySchedule, filterSchedule, monthCalendarDays, periodRange, scheduleProblem, scheduleWarnings, shiftPeriod, type ScheduleEntry } from "./schedule";
 
 const entry = (overrides: Partial<ScheduleEntry> = {}): ScheduleEntry => ({
-  id: "one", student_name: "Айгерім Сапарова", phone: "+77001234567", lesson_date: "2026-12-14", start_time: "10:00:00",
+  id: "one", student_user_id: "student-one", student_name: "Айгерім Сапарова", phone: "+77001234567", lesson_date: "2026-12-14", start_time: "10:00:00",
   topic: "Kaspi Магазинді тіркеу", format: "online", status: "pending", payment_status: "unpaid", note: "",
   created_at: "2026-12-13T00:00:00Z", updated_at: "2026-12-13T00:00:00Z", ...overrides,
 });
@@ -38,7 +38,8 @@ describe("lesson schedule rules", () => {
   });
   it("requires student name, date, time and topic", () => {
     const form = emptySchedule("2026-12-14");
-    expect(scheduleProblem(form)).toContain("аты-жөнін");
-    expect(scheduleProblem({ ...form, student_name: "Айгерім", topic: "Тіркеу" })).toBeNull();
+    expect(scheduleProblem(form)).toContain("аккаунтын");
+    expect(scheduleProblem({ ...form, student_user_id: "student-one" })).toContain("аты-жөнін");
+    expect(scheduleProblem({ ...form, student_user_id: "student-one", student_name: "Айгерім", topic: "Тіркеу" })).toBeNull();
   });
 });

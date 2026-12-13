@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as LessonsRouteImport } from './routes/lessons'
 import { Route as MaterialsRouteImport } from './routes/materials'
 import { Route as ModulesRouteImport } from './routes/modules'
+import { Route as MyLessonsRouteImport } from './routes/my-lessons'
 import { Route as PracticeRouteImport } from './routes/practice'
 import { Route as ProgressRouteImport } from './routes/progress'
 import { Route as ScheduleRouteImport } from './routes/schedule'
@@ -50,6 +51,11 @@ const MaterialsRoute = MaterialsRouteImport.update({
 const ModulesRoute = ModulesRouteImport.update({
   id: '/modules',
   path: '/modules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MyLessonsRoute = MyLessonsRouteImport.update({
+  id: '/my-lessons',
+  path: '/my-lessons',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PracticeRoute = PracticeRouteImport.update({
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/lessons': typeof LessonsRouteWithChildren
   '/materials': typeof MaterialsRoute
   '/modules': typeof ModulesRoute
+  '/my-lessons': typeof MyLessonsRoute
   '/practice': typeof PracticeRoute
   '/progress': typeof ProgressRoute
   '/schedule': typeof ScheduleRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/materials': typeof MaterialsRoute
   '/modules': typeof ModulesRoute
+  '/my-lessons': typeof MyLessonsRoute
   '/practice': typeof PracticeRoute
   '/progress': typeof ProgressRoute
   '/schedule': typeof ScheduleRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/lessons': typeof LessonsRouteWithChildren
   '/materials': typeof MaterialsRoute
   '/modules': typeof ModulesRoute
+  '/my-lessons': typeof MyLessonsRoute
   '/practice': typeof PracticeRoute
   '/progress': typeof ProgressRoute
   '/schedule': typeof ScheduleRoute
@@ -134,6 +143,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/materials'
     | '/modules'
+    | '/my-lessons'
     | '/practice'
     | '/progress'
     | '/schedule'
@@ -147,6 +157,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/materials'
     | '/modules'
+    | '/my-lessons'
     | '/practice'
     | '/progress'
     | '/schedule'
@@ -161,6 +172,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/materials'
     | '/modules'
+    | '/my-lessons'
     | '/practice'
     | '/progress'
     | '/schedule'
@@ -176,6 +188,7 @@ export interface RootRouteChildren {
   LessonsRoute: typeof LessonsRouteWithChildren
   MaterialsRoute: typeof MaterialsRoute
   ModulesRoute: typeof ModulesRoute
+  MyLessonsRoute: typeof MyLessonsRoute
   PracticeRoute: typeof PracticeRoute
   ProgressRoute: typeof ProgressRoute
   ScheduleRoute: typeof ScheduleRoute
@@ -224,6 +237,13 @@ declare module '@tanstack/react-router' {
       path: '/modules'
       fullPath: '/modules'
       preLoaderRoute: typeof ModulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/my-lessons': {
+      id: '/my-lessons'
+      path: '/my-lessons'
+      fullPath: '/my-lessons'
+      preLoaderRoute: typeof MyLessonsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/practice': {
@@ -291,6 +311,7 @@ const rootRouteChildren: RootRouteChildren = {
   LessonsRoute: LessonsRouteWithChildren,
   MaterialsRoute: MaterialsRoute,
   ModulesRoute: ModulesRoute,
+  MyLessonsRoute: MyLessonsRoute,
   PracticeRoute: PracticeRoute,
   ProgressRoute: ProgressRoute,
   ScheduleRoute: ScheduleRoute,

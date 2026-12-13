@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { BookOpen, CalendarDays, FolderKanban, GraduationCap, Home, Library, PenSquare, Settings, Target, TrendingUp } from "lucide-react";
+import { BookOpen, CalendarCheck2, CalendarDays, FolderKanban, GraduationCap, Home, Library, PenSquare, Settings, Target, TrendingUp } from "lucide-react";
 import { useAcademy } from "@/lib/academy";
 import { useAdmin } from "@/lib/cloud-content";
 import { cn } from "@/lib/utils";
@@ -29,6 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (r) => r.location.pathname });
   useEffect(() => { document.documentElement.dataset["accent"] = s.settings.accent; }, [s.settings.accent]);
   const active = (to: string) => (to === "/" ? path === "/" : path.startsWith(to));
+  const items = auth.email && !auth.admin ? [...nav, { to: "/my-lessons", label: "Менің сабақтарым", icon: CalendarCheck2 } as const] : nav;
 
   return (
     <div className="min-h-screen bg-background">
@@ -38,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="min-w-0"><div className="truncate font-display text-lg font-semibold leading-tight">{s.settings.courseTitle}</div><div className="text-xs text-muted-foreground">Оқу порталы</div></div>
         </Link>
         <nav className="flex flex-1 flex-col gap-1">
-          {nav.map((n) => (
+          {items.map((n) => (
             <Link key={n.to} to={n.to} className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
               active(n.to) ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-muted")}>
               <n.icon className="size-[18px]" />{n.label}
@@ -79,7 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         <div className="flex overflow-x-auto">
-          {nav.map((n) => (
+          {items.map((n) => (
             <Link key={n.to} to={n.to} className={cn("flex min-w-[76px] flex-1 flex-col items-center gap-1 px-1 py-2.5 text-[10.5px] font-medium",
               active(n.to) ? "text-primary" : "text-muted-foreground")}>
               <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-colors", active(n.to) && "bg-primary-soft")}><n.icon className="size-[18px]" /></span>

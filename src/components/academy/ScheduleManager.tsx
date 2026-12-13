@@ -59,7 +59,7 @@ function ScheduleAdmin({ email }: { email: string | null }) {
 
   const open = (item?: ScheduleEntry, date?: string) => {
     setError(null);
-    setDraft(item ? { id: item.id, ...schedulePayload(item) } : emptySchedule(date ?? (anchor || todayIso())));
+    setDraft(item ? { id: item.id, ...schedulePayload(item), student_user_id: item.student_user_id ?? "" } : emptySchedule(date ?? (anchor || todayIso())));
   };
   const update = <K extends keyof ScheduleForm>(key: K, value: ScheduleForm[K]) => {
     setDraft((current) => current ? { ...current, [key]: value } : current);

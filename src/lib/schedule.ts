@@ -2,7 +2,7 @@ import type { Tables } from "@/integrations/supabase/types";
 
 export type ScheduleEntry = Tables<"lesson_schedules">;
 export type ScheduleView = "day" | "week" | "month";
-export type ScheduleForm = Pick<ScheduleEntry, "student_name" | "phone" | "lesson_date" | "start_time" | "topic" | "format" | "status" | "payment_status" | "note"> & { id?: string };
+export type ScheduleForm = Pick<ScheduleEntry, "student_name" | "phone" | "lesson_date" | "start_time" | "topic" | "format" | "status" | "payment_status" | "note"> & { id?: string; student_user_id: string };
 export type SchedulePayload = Omit<ScheduleEntry, "id" | "created_at" | "updated_at">;
 
 export const scheduleStatuses: Record<string, string> = {
@@ -87,6 +87,7 @@ export function scheduleWarnings(candidate: ScheduleForm, entries: ScheduleEntry
   return warnings;
 }
 export function scheduleProblem(form: ScheduleForm) {
+  if (!form.student_user_id) return "Оқушы аккаунтын таңдаңыз.";
   if (!form.student_name.trim()) return "Оқушының аты-жөнін енгізіңіз.";
   if (!form.lesson_date) return "Сабақ күнін таңдаңыз.";
   if (!form.start_time) return "Басталу уақытын таңдаңыз.";
@@ -95,11 +96,11 @@ export function scheduleProblem(form: ScheduleForm) {
 }
 export function schedulePayload(form: ScheduleForm): SchedulePayload {
   return {
-    student_name: form.student_name.trim(), phone: form.phone.trim(), lesson_date: form.lesson_date,
+    student_user_id: form.student_user_id || null, student_name: form.student_name.trim(), phone: form.phone.trim(), lesson_date: form.lesson_date,
     start_time: form.start_time, topic: form.topic.trim(), format: form.format, status: form.status,
     payment_status: form.payment_status, note: form.note.trim(),
   };
 }
 export function emptySchedule(date = todayIso()): ScheduleForm {
-  return { student_name: "", phone: "", lesson_date: date, start_time: "10:00", topic: "", format: "online", status: "pending", payment_status: "unpaid", note: "" };
+  return { student_user_id: "", student_name: "", phone: "", lesson_date: date, start_time: "10:00", topic: "", format: "online", status: "pending", payment_status: "unpaid", note: "" };
 }

@@ -200,6 +200,7 @@ export type Database = {
           start_time: string
           status: string
           student_name: string
+          student_user_id: string | null
           topic: string
           updated_at: string
         }
@@ -215,6 +216,7 @@ export type Database = {
           start_time: string
           status?: string
           student_name: string
+          student_user_id?: string | null
           topic: string
           updated_at?: string
         }
@@ -229,6 +231,7 @@ export type Database = {
           start_time?: string
           status?: string
           student_name?: string
+          student_user_id?: string | null
           topic?: string
           updated_at?: string
         }
@@ -267,6 +270,14 @@ export type Database = {
         Returns: boolean
       }
       is_published_lesson_media: { Args: { _name: string }; Returns: boolean }
+      list_student_accounts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          display_name: string
+          email: string
+          user_id: string
+        }[]
+      }
       save_academy_content: {
         Args: { _content: Json; _version: number }
         Returns: number

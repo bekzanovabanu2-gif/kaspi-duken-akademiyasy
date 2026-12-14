@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, CreditCard, LogIn, LogOut, Pencil, Phone, Plus, Search, ShieldCheck, Trash2, Video } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Clock3, CreditCard, LogIn, LogOut, Pencil, Phone, Plus, Search, ShieldCheck, Trash2, Users, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,6 +11,8 @@ import { ConfirmDelete, EmptyState, PageHeader } from "./ui";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdmin } from "@/lib/cloud-content";
 import { cn } from "@/lib/utils";
+import { StudentManager } from "./StudentManager";
+import type { Tables } from "@/integrations/supabase/types";
 import { emptySchedule, filterSchedule, formatScheduleDate, monthCalendarDays, parseLocalDate, paymentStatuses, periodLabel, scheduleFormats, schedulePayload, scheduleProblem, scheduleStatuses, scheduleWarnings, shiftPeriod, sortSchedule, todayIso, viewLabels, type ScheduleEntry, type ScheduleForm, type ScheduleView } from "@/lib/schedule";
 
 const selectClass = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50";
@@ -30,6 +32,8 @@ export function ScheduleManager() {
 
 function ScheduleAdmin({ email }: { email: string | null }) {
   const [entries, setEntries] = useState<ScheduleEntry[]>([]);
+  const [students, setStudents] = useState<Tables<"students">[]>([]);
+  const [studentManagerOpen, setStudentManagerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [view, setView] = useState<ScheduleView>("week");
@@ -42,9 +46,12 @@ function ScheduleAdmin({ email }: { email: string | null }) {
 
   const load = useCallback(async () => {
     setLoading(true); setLoadError(false);
-    const { data, error: problem } = await supabase.from("lesson_schedules").select("*").order("lesson_date").order("start_time");
-    if (problem) { setLoadError(true); setLoading(false); return; }
-    setEntries(sortSchedule(data ?? [])); setLoading(false);
+    const [scheduleResult, studentResult] = await Promise.all([
+      supabase.from("lesson_schedules").select("*").order("lesson_date").order("start_time"),
+      supabase.from("students").select("*").eq("active", true).order("full_name"),
+    ]);
+    if (scheduleResult.error || studentResult.error) { setLoadError(true); setLoading(false); return; }
+    setEntries(sortSchedule(scheduleResult.data ?? [])); setStudents(studentResult.data ?? []); setLoading(false);
   }, []);
   useEffect(() => { setAnchor(todayIso()); void load(); }, [load]);
 
@@ -59,7 +66,7 @@ function ScheduleAdmin({ email }: { email: string | null }) {
 
   const open = (item?: ScheduleEntry, date?: string) => {
     setError(null);
-    setDraft(item ? { id: item.id, ...schedulePayload(item), student_user_id: item.student_user_id ?? "" } : emptySchedule(date ?? (anchor || todayIso())));
+    setDraft(item ? { id: item.id, ...schedulePayload(item), student_user_id: item.student_user_id ?? "", student_id: item.student_id ?? "" } : emptySchedule(date ?? (anchor || todayIso())));
   };
   const update = <K extends keyof ScheduleForm>(key: K, value: ScheduleForm[K]) => {
     setDraft((current) => current ? { ...current, [key]: value } : current);
@@ -67,7 +74,7 @@ function ScheduleAdmin({ email }: { email: string | null }) {
   };
   const save = async () => {
     if (!draft || saving) return;
-    const problem = scheduleProblem(draft);
+    const problem = scheduleProblem(draft, entries);
     if (problem) { setError(problem); toast.error(problem); return; }
     setSaving(true); setError(null);
     const payload = schedulePayload(draft);
@@ -94,7 +101,7 @@ function ScheduleAdmin({ email }: { email: string | null }) {
   };
 
   return <div className="min-w-0">
-    <PageHeader title="Сабақ кестесі" subtitle="Жеке оқушылардың сабақтарын жоспарлау, төлемін және келуін бақылау." action={<Button onClick={() => open()}><Plus />Жаңа жазылым</Button>} />
+    <PageHeader title="Сабақ кестесі" subtitle="Жеке оқушылардың сабақтарын жоспарлау, төлемін және келуін бақылау." action={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setStudentManagerOpen(true)}><Users />Оқушылар</Button><Button onClick={() => open()}><Plus />Жаңа жазылым</Button></div>} />
     <div className="mb-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4 text-success" />Тек әкімші көреді: {email}<Button asChild variant="ghost" size="sm"><Link to="/admin">Контентті басқару</Link></Button></div>
 
     <section className="card-surface mb-5 space-y-4 p-4 md:p-5" aria-label="Кесте сүзгілері">
@@ -135,10 +142,14 @@ function ScheduleAdmin({ email }: { email: string | null }) {
             {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
             {warnings.length > 0 && <div role="alert" className="rounded-md border border-gold/60 bg-gold-soft p-3 text-sm"><div className="mb-1 flex items-center gap-2 font-semibold"><AlertTriangle className="size-4" />Уақыт қақтығысы</div>{warnings.map((warning) => <p key={warning} className="mt-1">{warning}</p>)}<p className="mt-2 text-xs text-muted-foreground">Уақытты өзгертіңіз немесе қақтығысты тексеріп болған соң сақтаңыз.</p></div>}
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField id="schedule-name" label="Оқушының аты-жөні *"><Input id="schedule-name" required autoFocus autoComplete="name" value={draft.student_name} onChange={(event) => update("student_name", event.target.value)} /></FormField>
-              <FormField id="schedule-phone" label="Телефон нөмірі"><Input id="schedule-phone" type="tel" autoComplete="tel" placeholder="+7 700 000 00 00" value={draft.phone} onChange={(event) => update("phone", event.target.value)} /></FormField>
+              <FormField id="schedule-student" label="Оқушы *"><select id="schedule-student" required autoFocus className={selectClass} value={draft.student_id} onChange={(event) => {
+                const student = students.find((item) => item.id === event.target.value);
+                setDraft((current) => current ? { ...current, student_id: student?.id ?? "", student_user_id: "", student_name: student?.full_name ?? "", phone: student?.phone ?? "" } : current);
+                setError(null);
+              }}><option value="">Оқушыны таңдаңыз</option>{draft.student_id && !students.some((student) => student.id === draft.student_id) && <option value={draft.student_id}>{draft.student_name} (белсенді емес)</option>}{students.map((student) => <option key={student.id} value={student.id}>{student.full_name}</option>)}</select></FormField>
+              <FormField id="schedule-phone" label="Телефон нөмірі"><Input id="schedule-phone" type="tel" readOnly aria-readonly="true" placeholder="Оқушы карточкасында толтырылады" value={draft.phone} /></FormField>
               <FormField id="schedule-date" label="Сабақ күні *"><Input id="schedule-date" type="date" required value={draft.lesson_date} onChange={(event) => update("lesson_date", event.target.value)} /></FormField>
-              <FormField id="schedule-time" label="Басталу уақыты *"><Input id="schedule-time" type="time" required value={draft.start_time.slice(0, 5)} onChange={(event) => update("start_time", event.target.value)} /></FormField>
+              <FormField id="schedule-time" label="Басталу уақыты * (60 минут)"><Input id="schedule-time" type="time" required min="10:00" max="19:00" step={900} value={draft.start_time.slice(0, 5)} onChange={(event) => update("start_time", event.target.value)} /></FormField>
             </div>
             <FormField id="schedule-topic" label="Сабақ тақырыбы *"><Input id="schedule-topic" required placeholder="Мысалы: Kaspi Магазинді тіркеу" value={draft.topic} onChange={(event) => update("topic", event.target.value)} /></FormField>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -152,6 +163,7 @@ function ScheduleAdmin({ email }: { email: string | null }) {
         </form>}
       </DialogContent>
     </Dialog>
+    <StudentManager open={studentManagerOpen} onOpenChange={setStudentManagerOpen} onChanged={() => void load()} />
   </div>;
 }
 

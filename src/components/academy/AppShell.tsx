@@ -29,7 +29,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (r) => r.location.pathname });
   useEffect(() => { document.documentElement.dataset["accent"] = s.settings.accent; }, [s.settings.accent]);
   const active = (to: string) => (to === "/" ? path === "/" : path.startsWith(to));
-  const items = auth.email && !auth.admin ? [...nav, { to: "/my-lessons", label: "Менің сабақтарым", icon: CalendarCheck2 } as const] : nav;
+  const items = auth.admin ? nav : [...nav, { to: "/my-lessons", label: "Менің сабақтарым", icon: CalendarCheck2 } as const];
 
   return (
     <div className="min-h-screen bg-background">

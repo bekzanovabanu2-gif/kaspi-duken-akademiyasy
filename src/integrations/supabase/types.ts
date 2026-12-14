@@ -199,6 +199,7 @@ export type Database = {
           phone: string
           start_time: string
           status: string
+          student_id: string | null
           student_name: string
           student_user_id: string | null
           topic: string
@@ -215,6 +216,7 @@ export type Database = {
           phone?: string
           start_time: string
           status?: string
+          student_id?: string | null
           student_name: string
           student_user_id?: string | null
           topic: string
@@ -230,9 +232,114 @@ export type Database = {
           phone?: string
           start_time?: string
           status?: string
+          student_id?: string | null
           student_name?: string
           student_user_id?: string | null
           topic?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_schedules_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_lessons: {
+        Row: {
+          created_at: string
+          lesson_id: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          lesson_id: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          lesson_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_lessons_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "academy_lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_lessons_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_materials: {
+        Row: {
+          created_at: string
+          material_id: string
+          student_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          material_id: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          material_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_materials_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "academy_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_materials_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      students: {
+        Row: {
+          active: boolean
+          created_at: string
+          full_name: string
+          id: string
+          phone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          full_name: string
+          id?: string
+          phone?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          full_name?: string
+          id?: string
+          phone?: string
           updated_at?: string
         }
         Relationships: []
@@ -281,6 +388,17 @@ export type Database = {
       save_academy_content: {
         Args: { _content: Json; _version: number }
         Returns: number
+      }
+      save_student: {
+        Args: {
+          _active: boolean
+          _full_name: string
+          _id: string
+          _lesson_ids: string[]
+          _material_ids: string[]
+          _phone: string
+        }
+        Returns: string
       }
     }
     Enums: {

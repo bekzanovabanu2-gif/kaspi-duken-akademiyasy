@@ -1,0 +1,188 @@
+import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader, useSession } from "@tanstack/react-start/server";
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { Resource } from "./academy";
+import type { StudentPortalData, StudentPortalLesson, StudentPortalMaterial } from "./student-portal";
+
+type GateSession = { unlocked?: boolean; studentId?: string };
+
+function sessionConfig() {
+  return {
+    password: process.env["SESSION_SECRET"]!,
+    name: "academy-student",
+    maxAge: 60 * 60 * 24 * 7,
+    cookie: { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" },
+  };
+}
+
+function configured() {
+  return Boolean(process.env["SESSION_SECRET"] && process.env["STUDENT_LOGIN"] && process.env["STUDENT_PASSWORD"]);
+}
+
+function matches(input: string, expected: string) {
+  const a = createHash("sha256").update(input, "utf8").digest();
+  const b = createHash("sha256").update(expected, "utf8").digest();
+  return timingSafeEqual(a, b);
+}
+
+async function unlockedSession() {
+  const session = await useSession<GateSession>(sessionConfig());
+  if (!session.data.unlocked) return null;
+  return session;
+}
+
+function privateResponse() {
+  setResponseHeader("cache-control", "private, no-store");
+}
+
+export const getStudentGate = createServerFn({ method: "GET" }).handler(async () => {
+  privateResponse();
+  if (!configured()) return { configured: false, unlocked: false, studentId: null as string | null };
+  const session = await useSession<GateSession>(sessionConfig());
+  return { configured: true, unlocked: session.data.unlocked === true, studentId: session.data.studentId ?? null };
+});
+
+export const unlockStudent = createServerFn({ method: "POST" })
+  .inputValidator((data: { login: string; password: string }) => ({
+    login: String(data.login ?? "").trim(),
+    password: String(data.password ?? ""),
+  }))
+  .handler(async ({ data }) => {
+    privateResponse();
+    if (!configured()) return { ok: false as const, error: "Оқушы кіруі әлі бапталмаған. Әкімшіге хабарласыңыз." };
+    const login = process.env["STUDENT_LOGIN"]!;
+    const password = process.env["STUDENT_PASSWORD"]!;
+    if (!matches(data.login, login) || !matches(data.password, password)) {
+      return { ok: false as const, error: "Логин немесе құпиясөз дұрыс емес." };
+    }
+    const session = await useSession<GateSession>(sessionConfig());
+    await session.update({ unlocked: true });
+    return { ok: true as const };
+  });
+
+export const listStudentChoices = createServerFn({ method: "GET" }).handler(async () => {
+  privateResponse();
+  const session = await unlockedSession();
+  if (!session) return { error: "Алдымен ортақ логин мен құпиясөзді енгізіңіз.", students: [] as { id: string; name: string }[] };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.from("students").select("id,full_name").eq("active", true).order("full_name");
+  if (error) return { error: "Оқушылар тізімі жүктелмеді. Кейінірек қайталаңыз.", students: [] as { id: string; name: string }[] };
+  return { error: null, students: (data ?? []).map((student) => ({ id: student.id, name: student.full_name })) };
+});
+
+export const chooseStudent = createServerFn({ method: "POST" })
+  .inputValidator((data: { studentId: string }) => ({ studentId: String(data.studentId ?? "") }))
+  .handler(async ({ data }) => {
+    privateResponse();
+    const session = await unlockedSession();
+    if (!session) return { ok: false as const, error: "Алдымен ортақ логин мен құпиясөзді енгізіңіз." };
+    if (!/^[0-9a-f-]{36}$/i.test(data.studentId)) return { ok: false as const, error: "Оқушыны тізімнен таңдаңыз." };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: student, error } = await supabaseAdmin.from("students").select("id,full_name").eq("id", data.studentId).eq("active", true).maybeSingle();
+    if (error || !student) return { ok: false as const, error: "Бұл оқушы табылмады немесе белсенді емес." };
+    await session.update({ unlocked: true, studentId: student.id });
+    return { ok: true as const, name: student.full_name };
+  });
+
+export const changeStudent = createServerFn({ method: "POST" }).handler(async () => {
+  privateResponse();
+  const session = await unlockedSession();
+  if (session) await session.update({ unlocked: true });
+  return { ok: true as const };
+});
+
+export const lockStudent = createServerFn({ method: "POST" }).handler(async () => {
+  privateResponse();
+  if (process.env["SESSION_SECRET"]) {
+    const session = await useSession<GateSession>(sessionConfig());
+    await session.clear();
+  }
+  return { ok: true as const };
+});
+
+async function signedUrl(path: string | null) {
+  if (!path) return null;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.storage.from("lesson-media").createSignedUrl(path, 60 * 60);
+  return error ? null : data?.signedUrl ?? null;
+}
+
+export const getStudentPortal = createServerFn({ method: "GET" }).handler(async (): Promise<{ data: StudentPortalData | null; error: string | null }> => {
+  privateResponse();
+  const session = await unlockedSession();
+  if (!session) return { data: null, error: "Оқушы кабинетіне кіру қажет." };
+  const studentId = session.data.studentId;
+  if (!studentId) return { data: null, error: "Аты-жөніңізді таңдаңыз." };
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: student, error: studentError } = await supabaseAdmin.from("students").select("id,full_name,active").eq("id", studentId).maybeSingle();
+  if (studentError || !student || !student.active) {
+    await session.update({ unlocked: true });
+    return { data: null, error: "Оқушы аккаунты белсенді емес. Әкімшіге хабарласыңыз." };
+  }
+
+  const [scheduleResult, lessonLinks, materialLinks] = await Promise.all([
+    supabaseAdmin.from("lesson_schedules").select("id,lesson_date,start_time,topic,format,status").eq("student_id", studentId).order("lesson_date").order("start_time"),
+    supabaseAdmin.from("student_lessons").select("lesson_id").eq("student_id", studentId),
+    supabaseAdmin.from("student_materials").select("material_id").eq("student_id", studentId),
+  ]);
+  if (scheduleResult.error || lessonLinks.error || materialLinks.error) return { data: null, error: "Кабинет деректері жүктелмеді. Қайта көріңіз." };
+
+  const lessonIds = (lessonLinks.data ?? []).map((item) => item.lesson_id);
+  const materialIds = (materialLinks.data ?? []).map((item) => item.material_id);
+  const [lessonResult, materialResult] = await Promise.all([
+    lessonIds.length ? supabaseAdmin.from("academy_lessons").select("id,module_id,title,description,duration,video_path,video_name,content,resources,published").in("id", lessonIds).eq("published", true) : Promise.resolve({ data: [], error: null }),
+    materialIds.length ? supabaseAdmin.from("academy_materials").select("id,title,published,data").in("id", materialIds).eq("published", true) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (lessonResult.error || materialResult.error) return { data: null, error: "Оқу мазмұны жүктелмеді. Қайта көріңіз." };
+
+  const moduleIds = [...new Set((lessonResult.data ?? []).flatMap((lesson) => lesson.module_id ? [lesson.module_id] : []))];
+  const moduleResult = moduleIds.length ? await supabaseAdmin.from("academy_modules").select("id").in("id", moduleIds).eq("published", true) : { data: [], error: null };
+  if (moduleResult.error) return { data: null, error: "Модульдер жүктелмеді. Қайта көріңіз." };
+  const publishedModules = new Set((moduleResult.data ?? []).map((module) => module.id));
+
+  const lessons: StudentPortalLesson[] = [];
+  for (const lesson of lessonResult.data ?? []) {
+    if (lesson.module_id && !publishedModules.has(lesson.module_id)) continue;
+    const resources = Array.isArray(lesson.resources) ? lesson.resources as unknown as Resource[] : [];
+    const resourceUrls = await Promise.all(resources.map(async (resource) => ({
+      id: resource.id,
+      title: resource.title,
+      url: resource.path ? await signedUrl(resource.path) ?? "" : resource.url,
+    })));
+    lessons.push({
+      id: lesson.id,
+      title: lesson.title,
+      description: lesson.description,
+      duration: lesson.duration,
+      videoName: lesson.video_name,
+      videoUrl: await signedUrl(lesson.video_path),
+      content: lesson.content,
+      resources: resourceUrls.filter((resource) => resource.url),
+    });
+  }
+
+  const materials: StudentPortalMaterial[] = [];
+  for (const row of materialResult.data ?? []) {
+    const data = row.data as { description?: unknown; category?: unknown; url?: unknown; filePath?: unknown; fileName?: unknown };
+    const filePath = typeof data.filePath === "string" ? data.filePath : null;
+    const url = filePath ? await signedUrl(filePath) : typeof data.url === "string" ? data.url : "";
+    if (!url) continue;
+    materials.push({
+      id: row.id,
+      title: row.title,
+      description: typeof data.description === "string" ? data.description : "",
+      category: typeof data.category === "string" ? data.category : "",
+      url,
+    });
+  }
+
+  return {
+    error: null,
+    data: {
+      student: { id: student.id, name: student.full_name },
+      schedule: scheduleResult.data ?? [],
+      lessons,
+      materials,
+    },
+  };
+});

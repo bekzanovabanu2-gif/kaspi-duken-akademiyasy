@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptySchedule, filterSchedule, monthCalendarDays, periodRange, scheduleProblem, scheduleWarnings, shiftPeriod, type ScheduleEntry } from "./schedule";
 
 const entry = (overrides: Partial<ScheduleEntry> = {}): ScheduleEntry => ({
-  id: "one", student_user_id: "student-one", student_name: "Айгерім Сапарова", phone: "+77001234567", lesson_date: "2026-12-14", start_time: "10:00:00",
+  id: "one", student_user_id: null, student_id: "student-one", student_name: "Айгерім Сапарова", phone: "+77001234567", lesson_date: "2026-12-14", start_time: "10:00:00",
   topic: "Kaspi Магазинді тіркеу", format: "online", status: "pending", payment_status: "unpaid", note: "",
   created_at: "2026-12-13T00:00:00Z", updated_at: "2026-12-13T00:00:00Z", ...overrides,
 });
@@ -38,8 +38,20 @@ describe("lesson schedule rules", () => {
   });
   it("requires student name, date, time and topic", () => {
     const form = emptySchedule("2026-12-14");
-    expect(scheduleProblem(form)).toContain("аккаунтын");
-    expect(scheduleProblem({ ...form, student_user_id: "student-one" })).toContain("аты-жөнін");
-    expect(scheduleProblem({ ...form, student_user_id: "student-one", student_name: "Айгерім", topic: "Тіркеу" })).toBeNull();
+    expect(scheduleProblem(form)).toContain("тізімнен");
+    expect(scheduleProblem({ ...form, student_id: "student-one" })).toContain("аты-жөнін");
+    expect(scheduleProblem({ ...form, student_id: "student-one", student_name: "Айгерім", topic: "Тіркеу" })).toBeNull();
+  });
+  it("keeps 60-minute lessons inside 10:00–20:00", () => {
+    const form = { ...emptySchedule("2026-12-14"), student_id: "student-one", student_name: "Айгерім", topic: "Тіркеу" };
+    expect(scheduleProblem({ ...form, start_time: "09:30" })).toContain("10:00–20:00");
+    expect(scheduleProblem({ ...form, start_time: "19:00" })).toBeNull();
+    expect(scheduleProblem({ ...form, start_time: "19:30" })).toContain("Басталу уақыты");
+  });
+  it("allows two weekly lessons and rejects a third for the same student", () => {
+    const form = { ...emptySchedule("2026-12-16"), student_id: "student-one", student_name: "Айгерім", topic: "Жаңа сабақ" };
+    expect(scheduleProblem(form, [entry()])).toBeNull();
+    expect(scheduleProblem(form, [entry(), entry({ id: "two", lesson_date: "2026-12-15" })])).toContain("2 сабақ");
+    expect(scheduleProblem(form, [entry(), entry({ id: "two", lesson_date: "2026-12-15", student_id: "student-two" })])).toBeNull();
   });
 });

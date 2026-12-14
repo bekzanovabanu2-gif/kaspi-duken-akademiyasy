@@ -2,7 +2,7 @@ import type { Tables } from "@/integrations/supabase/types";
 
 export type ScheduleEntry = Tables<"lesson_schedules">;
 export type ScheduleView = "day" | "week" | "month";
-export type ScheduleForm = Pick<ScheduleEntry, "student_name" | "phone" | "lesson_date" | "start_time" | "topic" | "format" | "status" | "payment_status" | "note"> & { id?: string; student_user_id: string };
+export type ScheduleForm = Pick<ScheduleEntry, "student_name" | "phone" | "lesson_date" | "start_time" | "topic" | "format" | "status" | "payment_status" | "note"> & { id?: string; student_user_id: string; student_id: string };
 export type SchedulePayload = Omit<ScheduleEntry, "id" | "created_at" | "updated_at">;
 
 export const scheduleStatuses: Record<string, string> = {
@@ -79,28 +79,35 @@ export function filterSchedule(entries: ScheduleEntry[], query: string, anchor: 
 export function scheduleWarnings(candidate: ScheduleForm, entries: ScheduleEntry[]) {
   if (candidate.status === "cancelled" || !candidate.lesson_date || !candidate.start_time) return [];
   const conflicts = entries.filter((entry) => entry.id !== candidate.id && entry.status !== "cancelled" && entry.lesson_date === candidate.lesson_date && entry.start_time.slice(0, 5) === candidate.start_time.slice(0, 5));
-  const sameStudent = conflicts.filter((entry) => entry.student_name.trim().toLocaleLowerCase("kk") === candidate.student_name.trim().toLocaleLowerCase("kk"));
+  const sameStudent = conflicts.filter((entry) => candidate.student_id && entry.student_id ? entry.student_id === candidate.student_id : entry.student_name.trim().toLocaleLowerCase("kk") === candidate.student_name.trim().toLocaleLowerCase("kk"));
   const otherStudents = conflicts.filter((entry) => !sameStudent.includes(entry));
   const warnings: string[] = [];
   if (sameStudent.length) warnings.push(`Бұл оқушы осы күн мен уақытқа бұрын жазылған: ${sameStudent.map((entry) => entry.topic).join(", ")}.`);
   if (otherStudents.length) warnings.push(`Бұл уақытқа басқа оқушы жазылған: ${otherStudents.map((entry) => entry.student_name).join(", ")}. Бір уақытқа екі оқушыны жазып қою мүмкін.`);
   return warnings;
 }
-export function scheduleProblem(form: ScheduleForm) {
-  if (!form.student_user_id) return "Оқушы аккаунтын таңдаңыз.";
+export function scheduleProblem(form: ScheduleForm, entries: ScheduleEntry[] = []) {
+  if (!form.student_id) return "Оқушыны тізімнен таңдаңыз.";
   if (!form.student_name.trim()) return "Оқушының аты-жөнін енгізіңіз.";
   if (!form.lesson_date) return "Сабақ күнін таңдаңыз.";
   if (!form.start_time) return "Басталу уақытын таңдаңыз.";
+  const time = form.start_time.slice(0, 5);
+  if (time < "10:00" || time > "19:00") return "60 минуттық сабақ 10:00–20:00 аралығында өтуі керек. Басталу уақыты 10:00–19:00 болуы тиіс.";
   if (!form.topic.trim()) return "Сабақ тақырыбын енгізіңіз.";
+  if (form.status !== "cancelled") {
+    const { start, end } = periodRange(form.lesson_date, "week");
+    const weekly = entries.filter((entry) => entry.id !== form.id && entry.student_id === form.student_id && entry.status !== "cancelled" && entry.lesson_date >= start && entry.lesson_date <= end);
+    if (weekly.length >= 2) return "Бұл оқушыға апта ішінде қазірдің өзінде 2 сабақ тағайындалған. Алдымен біреуінің күнін немесе статусын өзгертіңіз.";
+  }
   return null;
 }
-export function schedulePayload(form: ScheduleForm): SchedulePayload {
+export function schedulePayload(form: Omit<ScheduleForm, "student_id" | "student_user_id"> & { student_id: string | null; student_user_id: string | null }): SchedulePayload {
   return {
-    student_user_id: form.student_user_id || null, student_name: form.student_name.trim(), phone: form.phone.trim(), lesson_date: form.lesson_date,
+    student_user_id: form.student_user_id || null, student_id: form.student_id || null, student_name: form.student_name.trim(), phone: form.phone.trim(), lesson_date: form.lesson_date,
     start_time: form.start_time, topic: form.topic.trim(), format: form.format, status: form.status,
     payment_status: form.payment_status, note: form.note.trim(),
   };
 }
 export function emptySchedule(date = todayIso()): ScheduleForm {
-  return { student_user_id: "", student_name: "", phone: "", lesson_date: date, start_time: "10:00", topic: "", format: "online", status: "pending", payment_status: "unpaid", note: "" };
+  return { student_user_id: "", student_id: "", student_name: "", phone: "", lesson_date: date, start_time: "10:00", topic: "", format: "online", status: "pending", payment_status: "unpaid", note: "" };
 }

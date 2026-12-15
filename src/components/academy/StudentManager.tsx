@@ -50,7 +50,7 @@ export function StudentManager({ open, onOpenChange, onChanged }: { open: boolea
     if (!draft.name.trim()) { setError("Оқушының аты-жөнін енгізіңіз."); return; }
     setSaving(true); setError(null);
     const { error: problem } = await supabase.rpc("save_student", {
-      _id: draft.id ?? "00000000-0000-0000-0000-000000000000", _full_name: draft.name, _phone: draft.phone, _active: draft.active,
+      _id: draft.id, _full_name: draft.name, _phone: draft.phone, _active: draft.active,
       _lesson_ids: draft.lessonIds, _material_ids: draft.materialIds,
     });
     setSaving(false);

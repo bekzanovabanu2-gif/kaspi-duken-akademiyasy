@@ -3,6 +3,7 @@ import { setResponseHeader, useSession } from "@tanstack/react-start/server";
 import { credentialsMatch, deriveSessionPassword, sanitizedServerError } from "./student-session.server";
 import type { Resource } from "./academy";
 import type { StudentPortalData, StudentPortalLesson, StudentPortalMaterial } from "./student-portal";
+import { mediaUrl } from "./media";
 
 type GateSession = { unlocked?: boolean; studentId?: string };
 
@@ -129,13 +130,6 @@ export const lockStudent = createServerFn({ method: "POST" }).handler(async () =
   return { ok: true as const };
 });
 
-async function signedUrl(path: string | null) {
-  if (!path) return null;
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.storage.from("lesson-media").createSignedUrl(path, 60 * 60);
-  return error ? null : data?.signedUrl ?? null;
-}
-
 export const getStudentPortal = createServerFn({ method: "GET" }).handler(async (): Promise<{ data: StudentPortalData | null; error: string | null }> => {
   privateResponse();
   const session = await unlockedSession();
@@ -173,18 +167,18 @@ export const getStudentPortal = createServerFn({ method: "GET" }).handler(async 
   for (const lesson of lessonResult.data ?? []) {
     if (lesson.module_id && !publishedModules.has(lesson.module_id)) continue;
     const resources = Array.isArray(lesson.resources) ? lesson.resources as unknown as Resource[] : [];
-    const resourceUrls = await Promise.all(resources.map(async (resource) => ({
+    const resourceUrls = resources.map((resource) => ({
       id: resource.id,
       title: resource.title,
-      url: resource.path ? await signedUrl(resource.path) ?? "" : resource.url,
-    })));
+      url: resource.path ? mediaUrl(resource.path) : resource.url,
+    }));
     lessons.push({
       id: lesson.id,
       title: lesson.title,
       description: lesson.description,
       duration: lesson.duration,
       videoName: lesson.video_name,
-      videoUrl: await signedUrl(lesson.video_path),
+      videoUrl: lesson.video_path ? mediaUrl(lesson.video_path) : null,
       content: lesson.content,
       resources: resourceUrls.filter((resource) => resource.url),
     });
@@ -194,7 +188,7 @@ export const getStudentPortal = createServerFn({ method: "GET" }).handler(async 
   for (const row of materialResult.data ?? []) {
     const data = row.data as { description?: unknown; category?: unknown; url?: unknown; filePath?: unknown; fileName?: unknown };
     const filePath = typeof data.filePath === "string" ? data.filePath : null;
-    const url = filePath ? await signedUrl(filePath) : typeof data.url === "string" ? data.url : "";
+    const url = filePath ? mediaUrl(filePath) : typeof data.url === "string" ? data.url : "";
     if (!url) continue;
     materials.push({
       id: row.id,

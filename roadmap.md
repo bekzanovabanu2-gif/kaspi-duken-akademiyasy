@@ -5,3 +5,8 @@
 - [x] Run focused tests, type checks, and build; fix existing compile errors.
 - [x] Commit the fix and publish only after checks pass; verify the deployed site.
 - [x] Report the root cause, changed files, checks, deployment, and remaining limits.
+- [x] Remove automatic administrator assignment for newly registered accounts.
+- [x] Restrict role lookups to the caller's own account without breaking public published content.
+- [x] Replace reusable storage links with per-request access checks for public, student, and admin media.
+- [x] Apply database fixes, run checks, and update only the seven selected findings.
+- [ ] Re-run the security scan after the backend's scheduled maintenance ends.

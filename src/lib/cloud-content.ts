@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { applyCloudContent, getAcademyState, type Lesson, type Module, type Resource } from "./academy";
 import { CONTENT_KINDS, emptyContent, mediaPaths, mergeLegacyContent, pickContent, type SharedContent } from "./content-transfer";
 import type { Json } from "@/integrations/supabase/types";
+import { mediaUrl } from "./media";
+import { prepareAdminMedia } from "./media.functions";
 
 export const MEDIA_BUCKET = "lesson-media";
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -149,28 +151,39 @@ export async function deleteUnreferencedMedia(candidates: Iterable<string>, keep
   await Promise.allSettled([...new Set(candidates)].filter((p) => !retained.has(p)).map(deleteMedia));
 }
 export function useMediaUrl(path: string | undefined) {
+  const { admin, loading: adminLoading } = useAdmin();
   const [result, setResult] = useState<{ path: string | undefined; url: string | null; failed: boolean }>({ path: undefined, url: null, failed: false });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!path) return;
+    if (!path || adminLoading) return;
     let live = true;
     const load = async () => {
       setResult({ path, url: null, failed: false });
       try {
-        const { data, error } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(path, 60 * 60);
-        if (live) setResult({ path, url: data?.signedUrl ?? null, failed: !!error || !data });
+        if (admin) {
+          const access = await prepareAdminMedia();
+          if (!access.ok) throw new Error("ADMIN_MEDIA_DENIED");
+        }
+        const url = mediaUrl(path);
+        const response = await fetch(url, { method: "HEAD" });
+        if (!response.ok) throw new Error("MEDIA_UNAVAILABLE");
+        if (live) setResult({ path, url, failed: false });
       } catch { if (live) setResult({ path, url: null, failed: true }); }
     };
     void load();
-    const timer = window.setInterval(() => void load(), 50 * 60 * 1000);
-    return () => { live = false; window.clearInterval(timer); };
-  }, [path, attempt]);
+    return () => { live = false; };
+  }, [path, attempt, admin, adminLoading]);
   return { url: result.path === path ? result.url : null, failed: result.path === path && result.failed, retry: () => setAttempt((n) => n + 1) };
 }
 export async function openMedia(path: string) {
-  const { data, error } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(path, 60 * 10);
-  if (error || !data) throw new Error("Файл табылмады немесе қолжетімсіз.");
-  window.open(data.signedUrl, "_blank", "noopener");
+  if (adminStatus.admin) {
+    const access = await prepareAdminMedia();
+    if (!access.ok) throw new Error("Файл табылмады немесе қолжетімсіз.");
+  }
+  const url = mediaUrl(path);
+  const response = await fetch(url, { method: "HEAD" });
+  if (!response.ok) throw new Error("Файл табылмады немесе қолжетімсіз.");
+  window.open(url, "_blank", "noopener");
 }
 
 type AdminStatus = { loading: boolean; email: string | null; admin: boolean };

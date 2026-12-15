@@ -36,3 +36,5 @@ use the editor.
 - Stored lesson videos use short-lived signed URLs and the same HTML5 player in learner views and editor previews so private storage remains usable without public buckets.
 - Defer auth-dependent calls out of auth change callbacks and hydrate the admin snapshot before mounting the editor to avoid auth locks and incomplete replacement saves.
 - Use the official Netlify Vite adapter only when NETLIFY=true, with Nitro disabled there; retain the managed adapter for Lovable preview builds so both environments remain supported.
+- Derive the student cookie encryption password from the configured session secret in a server-only helper; this satisfies the session library's minimum key length without exposing or replacing credentials.
+- Redact configured credentials from student-portal server errors and return actionable, non-sensitive client messages so diagnostics never disclose secrets.

@@ -1,5 +1,7 @@
 # Academy tasks
-- [ ] Add an admin-only lesson schedule with secure persistent storage, CRUD, day/week/month views, search and conflict warnings.
-- [ ] Link schedule entries to auth user IDs, provide an admin account picker, and add a read-only student “Менің сабақтарым” page with owner-only RLS.
-- [ ] Verify schedule permissions, existing course content, tests and phone layout without changing the approved design.
-- [ ] Report changed files, completed checks and any remaining blockers.
+- [x] Reproduce the published student login failure and identify its exact server-side cause.
+- [x] Fix session, runtime, environment, and database issues without exposing credentials or changing the design.
+- [x] Verify getStudentGate, unlockStudent, listStudentChoices, and chooseStudent end-to-end.
+- [x] Run focused tests, type checks, and build; fix existing compile errors.
+- [ ] Commit the fix and publish only after checks pass; verify the deployed site.
+- [ ] Report the root cause, changed files, checks, deployment, and remaining limits.

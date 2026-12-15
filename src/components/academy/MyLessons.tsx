@@ -46,7 +46,7 @@ export function MyLessons() {
   const signOut = async () => { await lock(); await navigate({ to: "/student-login" }); };
 
   return <div className="space-y-8">
-    <PageHeader title={data.student.name} subtitle="Сізге тағайындалған апталық сабақ кестесі, бейнесабақтар мен оқу материалдары." action={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void switchStudent}><UserRound />Атты өзгерту</Button><Button variant="ghost" onClick={() => void signOut}><LogOut />Шығу</Button></div>} />
+    <PageHeader title={data.student.name} subtitle="Сізге тағайындалған апталық сабақ кестесі, бейнесабақтар мен оқу материалдары." action={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void switchStudent()}><UserRound />Атты өзгерту</Button><Button variant="ghost" onClick={() => void signOut()}><LogOut />Шығу</Button></div>} />
 
     <section aria-labelledby="student-schedule">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><h2 id="student-schedule" className="text-xl font-semibold">Апталық сабақ кестесі</h2><div className="flex items-center gap-2"><Button variant="outline" size="icon" aria-label="Алдыңғы апта" onClick={() => setAnchor(shiftPeriod(anchor, "week", -1))}><ChevronLeft /></Button><Button variant="outline" className="min-h-10" onClick={() => setAnchor(todayIso())}>Осы апта</Button><Button variant="outline" size="icon" aria-label="Келесі апта" onClick={() => setAnchor(shiftPeriod(anchor, "week", 1))}><ChevronRight /></Button></div></div>

@@ -33,6 +33,7 @@ export function StudentLogin() {
   useEffect(() => {
     void getStudentGate().then(async (gate) => {
       setConfigured(gate.configured);
+      if (gate.error) { setError(gate.error); setReady(true); return; }
       if (gate.studentId) { await navigate({ to: "/my-lessons" }); return; }
       if (gate.unlocked) await loadChoices();
       setReady(true);

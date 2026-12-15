@@ -1,14 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader, useSession } from "@tanstack/react-start/server";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { credentialsMatch, deriveSessionPassword, sanitizedServerError } from "./student-session.server";
 import type { Resource } from "./academy";
 import type { StudentPortalData, StudentPortalLesson, StudentPortalMaterial } from "./student-portal";
 
 type GateSession = { unlocked?: boolean; studentId?: string };
 
 function sessionConfig() {
+  const secret = process.env["SESSION_SECRET"];
+  if (!secret) throw new Error("SESSION_SECRET is not configured");
   return {
-    password: process.env["SESSION_SECRET"]!,
+    password: deriveSessionPassword(secret),
     name: "academy-student",
     maxAge: 60 * 60 * 24 * 7,
     cookie: { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/" },
@@ -19,10 +21,11 @@ function configured() {
   return Boolean(process.env["SESSION_SECRET"] && process.env["STUDENT_LOGIN"] && process.env["STUDENT_PASSWORD"]);
 }
 
-function matches(input: string, expected: string) {
-  const a = createHash("sha256").update(input, "utf8").digest();
-  const b = createHash("sha256").update(expected, "utf8").digest();
-  return timingSafeEqual(a, b);
+const sensitiveEnvironmentNames = ["SESSION_SECRET", "STUDENT_LOGIN", "STUDENT_PASSWORD", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_PUBLISHABLE_KEY"] as const;
+
+function logServerError(operation: string, error: unknown) {
+  const sensitiveValues = sensitiveEnvironmentNames.map((name) => process.env[name]);
+  console.error(`[student-portal] ${operation}: ${sanitizedServerError(error, sensitiveValues)}`);
 }
 
 async function unlockedSession() {
@@ -37,9 +40,14 @@ function privateResponse() {
 
 export const getStudentGate = createServerFn({ method: "GET" }).handler(async () => {
   privateResponse();
-  if (!configured()) return { configured: false, unlocked: false, studentId: null as string | null };
-  const session = await useSession<GateSession>(sessionConfig());
-  return { configured: true, unlocked: session.data.unlocked === true, studentId: session.data.studentId ?? null };
+  if (!configured()) return { configured: false, unlocked: false, studentId: null as string | null, error: null as string | null };
+  try {
+    const session = await useSession<GateSession>(sessionConfig());
+    return { configured: true, unlocked: session.data.unlocked === true, studentId: session.data.studentId ?? null, error: null as string | null };
+  } catch (error) {
+    logServerError("getStudentGate", error);
+    return { configured: true, unlocked: false, studentId: null as string | null, error: "Кіру сессиясын тексеру мүмкін болмады. Бетті жаңартып, қайта көріңіз." };
+  }
 });
 
 export const unlockStudent = createServerFn({ method: "POST" })
@@ -50,38 +58,59 @@ export const unlockStudent = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     privateResponse();
     if (!configured()) return { ok: false as const, error: "Оқушы кіруі әлі бапталмаған. Әкімшіге хабарласыңыз." };
-    const login = process.env["STUDENT_LOGIN"]!;
-    const password = process.env["STUDENT_PASSWORD"]!;
-    if (!matches(data.login, login) || !matches(data.password, password)) {
-      return { ok: false as const, error: "Логин немесе құпиясөз дұрыс емес." };
+    try {
+      const login = process.env["STUDENT_LOGIN"]!;
+      const password = process.env["STUDENT_PASSWORD"]!;
+      if (!credentialsMatch(data.login, login) || !credentialsMatch(data.password, password)) {
+        return { ok: false as const, error: "Логин немесе құпиясөз дұрыс емес." };
+      }
+      const session = await useSession<GateSession>(sessionConfig());
+      await session.update({ unlocked: true });
+      return { ok: true as const };
+    } catch (error) {
+      logServerError("unlockStudent", error);
+      return { ok: false as const, error: "Кіру сессиясын сақтау мүмкін болмады. Бетті жаңартып, қайта көріңіз." };
     }
-    const session = await useSession<GateSession>(sessionConfig());
-    await session.update({ unlocked: true });
-    return { ok: true as const };
   });
 
 export const listStudentChoices = createServerFn({ method: "GET" }).handler(async () => {
   privateResponse();
-  const session = await unlockedSession();
-  if (!session) return { error: "Алдымен ортақ логин мен құпиясөзді енгізіңіз.", students: [] as { id: string; name: string }[] };
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("students").select("id,full_name").eq("active", true).order("full_name");
-  if (error) return { error: "Оқушылар тізімі жүктелмеді. Кейінірек қайталаңыз.", students: [] as { id: string; name: string }[] };
-  return { error: null, students: (data ?? []).map((student) => ({ id: student.id, name: student.full_name })) };
+  try {
+    const session = await unlockedSession();
+    if (!session) return { error: "Алдымен ортақ логин мен құпиясөзді енгізіңіз.", students: [] as { id: string; name: string }[] };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("students").select("id,full_name").eq("active", true).order("full_name");
+    if (error) {
+      logServerError("listStudentChoices query", error);
+      return { error: "Оқушылар тізімі жүктелмеді. Кейінірек қайталаңыз.", students: [] as { id: string; name: string }[] };
+    }
+    return { error: null, students: (data ?? []).map((student) => ({ id: student.id, name: student.full_name })) };
+  } catch (error) {
+    logServerError("listStudentChoices", error);
+    return { error: "Оқушылар тізімін жүктеу мүмкін болмады. Бетті жаңартып, қайта көріңіз.", students: [] as { id: string; name: string }[] };
+  }
 });
 
 export const chooseStudent = createServerFn({ method: "POST" })
   .inputValidator((data: { studentId: string }) => ({ studentId: String(data.studentId ?? "") }))
   .handler(async ({ data }) => {
     privateResponse();
-    const session = await unlockedSession();
-    if (!session) return { ok: false as const, error: "Алдымен ортақ логин мен құпиясөзді енгізіңіз." };
-    if (!/^[0-9a-f-]{36}$/i.test(data.studentId)) return { ok: false as const, error: "Оқушыны тізімнен таңдаңыз." };
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: student, error } = await supabaseAdmin.from("students").select("id,full_name").eq("id", data.studentId).eq("active", true).maybeSingle();
-    if (error || !student) return { ok: false as const, error: "Бұл оқушы табылмады немесе белсенді емес." };
-    await session.update({ unlocked: true, studentId: student.id });
-    return { ok: true as const, name: student.full_name };
+    try {
+      const session = await unlockedSession();
+      if (!session) return { ok: false as const, error: "Алдымен ортақ логин мен құпиясөзді енгізіңіз." };
+      if (!/^[0-9a-f-]{36}$/i.test(data.studentId)) return { ok: false as const, error: "Оқушыны тізімнен таңдаңыз." };
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: student, error } = await supabaseAdmin.from("students").select("id,full_name").eq("id", data.studentId).eq("active", true).maybeSingle();
+      if (error || !student) {
+        if (error) logServerError("chooseStudent query", error);
+        return { ok: false as const, error: "Бұл оқушы табылмады немесе белсенді емес." };
+      }
+      await session.update({ unlocked: true, studentId: student.id });
+      return { ok: true as const, name: student.full_name };
+    } catch (error) {
+      logServerError("chooseStudent", error);
+      return { ok: false as const, error: "Оқушы таңдауын сақтау мүмкін болмады. Бетті жаңартып, қайта көріңіз." };
+    }
   });
 
 export const changeStudent = createServerFn({ method: "POST" }).handler(async () => {

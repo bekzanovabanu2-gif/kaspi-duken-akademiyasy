@@ -19,6 +19,8 @@ import { Link } from "@tanstack/react-router";
 import { CloudUpload, LogIn, LogOut, ShieldCheck } from "lucide-react";
 import { deleteEntity, newDraft, reorderEntity, saveDraft, validateDraft, type Draft, type EntityKind } from "@/lib/academy-editor";
 
+const ADMIN_DRAFT_KEY = "kaspi-academy:admin-editor-draft:v1";
+
 function draftMedia(draft: Draft): Set<string> {
   // The single entity is placed in the list for its own kind.
   return mediaPaths({ ...emptyContent(), [draft.kind]: [draft.value] } as SharedContent);
@@ -72,6 +74,7 @@ function AdminEditor({ email }: { email: string | null }) {
   };
   const [kind, setKind] = useState<EntityKind>("modules");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
   const [baseline, setBaseline] = useState("");
   const [preview, setPreview] = useState(false);
   const [discard, setDiscard] = useState(false);
@@ -81,6 +84,36 @@ function AdminEditor({ email }: { email: string | null }) {
   const uploaded = useRef(new Set<string>());
   const legacyCount = CONTENT_KINDS.reduce((n, k) => n + legacy[k].length, 0);
   const dirty = draft !== null && JSON.stringify(draft) !== baseline;
+
+  // Restore an unfinished editor draft after refresh/crash, then persist each edit locally.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(ADMIN_DRAFT_KEY);
+      if (raw) {
+        const restored = JSON.parse(raw) as Draft;
+        if (restored && sections.some((section) => section.kind === restored.kind) && restored.value && typeof restored.value.title === "string") {
+          const snapshot = structuredClone(restored);
+          setKind(snapshot.kind);
+          setBaseline(JSON.stringify(snapshot));
+          setDraft(snapshot);
+          toast.info("Сақталмаған жұмысыңыз қалпына келтірілді.");
+        }
+      }
+    } catch {
+      toast.error("Алдыңғы редактор нұсқасын оқу мүмкін болмады.");
+    } finally {
+      setDraftRestored(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!draftRestored || !draft) return;
+    try {
+      localStorage.setItem(ADMIN_DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      toast.error("Автоматты сақтау орындалмады. Браузер жадында орын жеткіліксіз болуы мүмкін.");
+    }
+  }, [draft, draftRestored]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -98,6 +131,7 @@ function AdminEditor({ email }: { email: string | null }) {
     // Files uploaded into an abandoned draft are not referenced by any saved content.
     void deleteUnreferencedMedia(uploaded.current, pickContent(getAcademyState()));
     uploaded.current = new Set(); setDraft(null);
+    try { localStorage.removeItem(ADMIN_DRAFT_KEY); } catch { /* best-effort cleanup */ }
   };
   const close = () => {
     if (busy || saving) return;
@@ -128,7 +162,10 @@ function AdminEditor({ email }: { email: string | null }) {
     if (!draft || busy || saving || !validate(draft)) return;
     if (draft.value.published && !preview) { setPreview(true); return; }
     const err = await persist((s) => saveDraft(s, draft), draft.value.published ? "Жарияланды және сақталды" : "Жоба сақталды");
-    if (err) setError(err); else { uploaded.current = new Set(); setDraft(null); }
+    if (err) setError(err); else {
+      uploaded.current = new Set(); setDraft(null);
+      try { localStorage.removeItem(ADMIN_DRAFT_KEY); } catch { /* best-effort cleanup */ }
+    }
   };
   const details = sections.find((s) => s.kind === draft?.kind);
 

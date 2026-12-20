@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [
@@ -29,15 +30,9 @@ function AuthPage() {
     void navigate({ to: "/admin" });
   };
   const google = async () => {
-    setBusy(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/admin` },
-    });
-    if (error) {
-      setBusy(false);
-      toast.error("Google арқылы кіру сәтсіз: " + error.message);
-    }
+    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
+    if (r.error) toast.error("Google арқылы кіру сәтсіз");
+    else if (!r.redirected) void navigate({ to: "/admin" });
   };
   return <div className="mx-auto max-w-sm space-y-5 py-10">
     <h1 className="text-2xl font-semibold">Әкімші кіруі</h1>
@@ -46,7 +41,7 @@ function AuthPage() {
       <Input type="password" required minLength={6} placeholder="Құпиясөз" value={password} onChange={(e) => setPassword(e.target.value)} />
       <Button type="submit" className="w-full" disabled={busy}>Кіру</Button>
     </form>
-    <Button variant="outline" className="w-full" onClick={() => void google()} disabled={busy}>Google арқылы жалғастыру</Button>
+    <Button variant="outline" className="w-full" onClick={() => void google()}>Google арқылы жалғастыру</Button>
     <Button asChild variant="link" className="w-full"><Link to="/student-login">Оқушы кабинетіне кіру</Link></Button>
   </div>;
 }

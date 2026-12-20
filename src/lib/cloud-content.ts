@@ -193,14 +193,37 @@ const serverAdminStatus: AdminStatus = { loading: true, email: null, admin: fals
 let adminSequence = 0;
 export async function refreshAdmin() {
   const sequence = ++adminSequence;
-  adminStatus = { loading: true, email: null, admin: false }; adminListeners.forEach((l) => l());
+  adminStatus = { loading: true, email: null, admin: false };
+  adminListeners.forEach((listener) => listener());
+
+  // Wait for Supabase to restore the persisted browser session. A bounded wait
+  // prevents the admin screen from remaining on “Тексерілуде…” indefinitely.
+  const timeout = <T,>(promise: Promise<T>, ms = 12000): Promise<T | null> =>
+    Promise.race([promise, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
+
   try {
-    const { data } = await supabase.auth.getUser(); const user = data.user;
-    const role = user ? await supabase.rpc("has_role", { _user_id: user.id, _role: "admin" }) : null;
+    const sessionResult = await timeout(supabase.auth.getSession());
     if (sequence !== adminSequence) return;
-    adminStatus = { loading: false, email: user?.email ?? null, admin: role?.data === true };
-  } catch { if (sequence !== adminSequence) return; adminStatus = { loading: false, email: null, admin: false }; }
-  adminListeners.forEach((l) => l());
+    const user = sessionResult?.data.session?.user ?? null;
+    if (!user) {
+      adminStatus = { loading: false, email: null, admin: false };
+    } else {
+      const roleResult = await timeout(supabase.rpc("has_role", {
+        _user_id: user.id,
+        _role: "admin",
+      }));
+      if (sequence !== adminSequence) return;
+      adminStatus = {
+        loading: false,
+        email: user.email ?? null,
+        admin: roleResult?.data === true && !roleResult.error,
+      };
+    }
+  } catch {
+    if (sequence !== adminSequence) return;
+    adminStatus = { loading: false, email: null, admin: false };
+  }
+  if (sequence === adminSequence) adminListeners.forEach((listener) => listener());
 }
 export function useAdmin() {
   return useSyncExternalStore((cb) => { adminListeners.add(cb); return () => { adminListeners.delete(cb); }; }, () => adminStatus, () => serverAdminStatus);

@@ -191,17 +191,46 @@ let adminStatus: AdminStatus = { loading: true, email: null, admin: false };
 const adminListeners = new Set<() => void>();
 const serverAdminStatus: AdminStatus = { loading: true, email: null, admin: false };
 let adminSequence = 0;
+
+/** Prevent a stalled auth/network request from leaving the admin screen in an endless loading state. */
+function withAdminTimeout<T>(promise: PromiseLike<T>, ms = 12000): Promise<T> {
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error("ADMIN_CHECK_TIMEOUT")), ms)),
+  ]);
+}
+
 export async function refreshAdmin() {
   const sequence = ++adminSequence;
-  adminStatus = { loading: true, email: null, admin: false }; adminListeners.forEach((l) => l());
+  adminStatus = { loading: true, email: null, admin: false };
+  adminListeners.forEach((listener) => listener());
+
+  let next: AdminStatus = { loading: false, email: null, admin: false };
   try {
-    const { data } = await supabase.auth.getUser(); const user = data.user;
-    const role = user ? await supabase.rpc("has_role", { _user_id: user.id, _role: "admin" }) : null;
-    if (sequence !== adminSequence) return;
-    adminStatus = { loading: false, email: user?.email ?? null, admin: role?.data === true };
-  } catch { if (sequence !== adminSequence) return; adminStatus = { loading: false, email: null, admin: false }; }
-  adminListeners.forEach((l) => l());
+    // getSession reads the existing OAuth session locally; getUser() makes an extra
+    // network round-trip and can hang while the hosted auth service is unavailable.
+    const { data, error } = await withAdminTimeout(supabase.auth.getSession());
+    if (error) throw error;
+    const user = data.session?.user ?? null;
+    if (user) {
+      const role = await withAdminTimeout(
+        supabase.rpc("has_role", { _user_id: user.id, _role: "admin" }),
+      );
+      next = { loading: false, email: user.email ?? null, admin: role.data === true && !role.error };
+    }
+  } catch {
+    // Always release the loading state. A retry or the next auth event can re-check access.
+    next = { loading: false, email: null, admin: false };
+  }
+
+  if (sequence !== adminSequence) return;
+  adminStatus = next;
+  adminListeners.forEach((listener) => listener());
 }
 export function useAdmin() {
-  return useSyncExternalStore((cb) => { adminListeners.add(cb); return () => { adminListeners.delete(cb); }; }, () => adminStatus, () => serverAdminStatus);
+  return useSyncExternalStore(
+    (callback) => { adminListeners.add(callback); return () => { adminListeners.delete(callback); }; },
+    () => adminStatus,
+    () => serverAdminStatus,
+  );
 }

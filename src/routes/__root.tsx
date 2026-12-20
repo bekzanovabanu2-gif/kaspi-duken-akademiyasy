@@ -131,12 +131,14 @@ function RootComponent() {
     void refreshAdmin();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      // INITIAL_SESSION fires after Supabase restores the persisted browser
+      // session. Refreshing here avoids checking admin access too early on reload.
+      if (event !== "INITIAL_SESSION" && event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED" && event !== "TOKEN_REFRESHED") return;
       // Auth callbacks run under the auth lock; start new auth calls after it releases.
       clearTimeout(timer);
       timer = setTimeout(() => {
-        void hydrateFromCloud();
         void refreshAdmin();
+        if (event !== "INITIAL_SESSION" && event !== "SIGNED_OUT") void hydrateFromCloud();
         void router.invalidate();
       }, 0);
     });

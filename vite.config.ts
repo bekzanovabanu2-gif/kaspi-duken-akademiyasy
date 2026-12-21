@@ -1,11 +1,5 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
-// the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
-// hosting already compresses at the edge.
+// @lovable.dev/vite-tanstack-config already includes TanStack Start, React,
+// Tailwind, path aliases, and the project's standard Vite setup.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 const isNetlify = process.env["NETLIFY"] === "true";
@@ -14,8 +8,8 @@ const netlifyPlugins = isNetlify
   : [];
 
 export default defineConfig({
-  // Keep the Netlify adapter enabled without disabling the app's server runtime.
-  ...(isNetlify ? { vite: { plugins: netlifyPlugins } } : {}),
+  // Netlify's adapter replaces the default Nitro deployment target.
+  ...(isNetlify ? { nitro: false, vite: { plugins: netlifyPlugins } } : {}),
   tanstackStart: {
     server: { entry: "server" },
   },

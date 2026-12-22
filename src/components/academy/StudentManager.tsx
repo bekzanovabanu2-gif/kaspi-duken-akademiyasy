@@ -27,13 +27,24 @@ export function StudentManager({ open, onOpenChange, onChanged }: { open: boolea
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
-    const [studentResult, lessonResult, materialResult] = await Promise.all([
-      supabase.from("students").select("*").order("full_name"),
-      supabase.from("student_lessons").select("student_id,lesson_id"),
-      supabase.from("student_materials").select("student_id,material_id"),
-    ]);
-    if (studentResult.error || lessonResult.error || materialResult.error) { setError("Оқушылар тізімі жүктелмеді. Интернетті тексеріп, қайта көріңіз."); setLoading(false); return; }
-    setStudents(studentResult.data ?? []); setLessonLinks(lessonResult.data ?? []); setMaterialLinks(materialResult.data ?? []); setLoading(false);
+    try {
+      const [studentResult, lessonResult, materialResult] = await Promise.all([
+        supabase.from("students").select("*").order("full_name"),
+        supabase.from("student_lessons").select("student_id,lesson_id"),
+        supabase.from("student_materials").select("student_id,material_id"),
+      ]);
+      if (studentResult.error || lessonResult.error || materialResult.error) {
+        setError("Оқушылар тізімі жүктелмеді. Интернет пен әкімші рұқсатын тексеріп, қайта көріңіз.");
+        return;
+      }
+      setStudents(studentResult.data ?? []);
+      setLessonLinks(lessonResult.data ?? []);
+      setMaterialLinks(materialResult.data ?? []);
+    } catch {
+      setError("Оқушылар тізімін жүктеу кезінде байланыс қатесі болды. Қайта көріңіз.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
   useEffect(() => { if (open) void load(); }, [open, load]);
 
@@ -49,13 +60,22 @@ export function StudentManager({ open, onOpenChange, onChanged }: { open: boolea
     event.preventDefault(); if (!draft || saving) return;
     if (!draft.name.trim()) { setError("Оқушының аты-жөнін енгізіңіз."); return; }
     setSaving(true); setError(null);
-    const { error: problem } = await supabase.rpc("save_student", {
-      // The database deliberately accepts NULL to create a student; generated RPC types do not mark arguments nullable.
-      _id: draft.id as string, _full_name: draft.name, _phone: draft.phone, _active: draft.active,
-      _lesson_ids: draft.lessonIds, _material_ids: draft.materialIds,
-    });
-    setSaving(false);
-    if (problem) { setError("Оқушы сақталмады. Әкімші рұқсатын тексеріп, қайта көріңіз. Енгізілген деректер формада қалды."); return; }
+    try {
+      const { error: problem } = await supabase.rpc("save_student", {
+        // SQL accepts NULL when creating a new student; the generated client type is stricter than the function.
+        _id: draft.id ?? null as unknown as string, _full_name: draft.name.trim(), _phone: draft.phone.trim(), _active: draft.active,
+        _lesson_ids: draft.lessonIds, _material_ids: draft.materialIds,
+      });
+      if (problem) {
+        setError("Оқушы сақталмады. Әкімші рұқсатын тексеріп, қайта көріңіз. Енгізілген деректер формада қалды.");
+        return;
+      }
+    } catch {
+      setError("Сақтау кезінде байланыс қатесі болды. Деректер формада қалды, қайта көріңіз.");
+      return;
+    } finally {
+      setSaving(false);
+    }
     toast.success(draft.id ? "Оқушы және тағайындалған мазмұн жаңартылды" : "Оқушы қосылды");
     setDraft(null); await load(); onChanged();
   };

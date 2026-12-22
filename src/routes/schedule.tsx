@@ -3,9 +3,9 @@ import { ScheduleManager } from "@/components/academy/ScheduleManager";
 
 export const Route = createFileRoute("/schedule")({
   head: () => ({ meta: [
-    { title: "Сабақ кестесі — Kaspi Дүкен Академиясы" },
+    { title: "Сабақ кестесі — Каспий Академия" },
     { name: "description", content: "Жеке әкімшіге арналған оқушылардың сабақ кестесін басқару." },
-    { property: "og:title", content: "Сабақ кестесі — Kaspi Академия" },
+    { property: "og:title", content: "Сабақ кестесі — Каспий Академия" },
     { property: "og:description", content: "Оқушылардың жеке сабақтарын жоспарлау және басқару." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },

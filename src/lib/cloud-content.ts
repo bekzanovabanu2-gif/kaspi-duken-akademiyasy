@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { applyCloudContent, getAcademyState, type Lesson, type Module, type Resource } from "./academy";
+import { applyCloudContent, createDefaultState, getAcademyState, type Lesson, type Module, type Resource } from "./academy";
 import { CONTENT_KINDS, emptyContent, mediaPaths, mergeLegacyContent, pickContent, type SharedContent } from "./content-transfer";
 import type { Json } from "@/integrations/supabase/types";
 import { mediaUrl } from "./media";
@@ -75,9 +75,15 @@ export async function hydrateFromCloud(): Promise<boolean> {
     const { data, error } = await supabase.rpc("get_academy_content");
     if (error || !data || sequence !== requestSequence || saving) return false;
     const snapshot = data as unknown as SharedContent & { version: number; modules: ModuleRow[]; lessons: LessonRow[] };
-    const content: SharedContent = { modules: snapshot.modules.map(toModule), lessons: snapshot.lessons.map(toLesson), materials: snapshot.materials, quizzes: snapshot.quizzes, announcements: snapshot.announcements };
+    const cloudContent: SharedContent = { modules: snapshot.modules.map(toModule), lessons: snapshot.lessons.map(toLesson), materials: snapshot.materials, quizzes: snapshot.quizzes, announcements: snapshot.announcements };
     version = snapshot.version; hydrated = true; snapshotUser = user;
+    const isEmptyCloud = !cloudContent.modules.length && !cloudContent.lessons.length && !cloudContent.materials.length && !cloudContent.quizzes.length && !cloudContent.announcements.length;
+    const content = isEmptyCloud ? pickContent(createDefaultState()) : cloudContent;
     applyCloudContent(content);
+    if (isEmptyCloud) {
+      const seedError = await pushContent(content);
+      if (seedError) { hydrated = false; return false; }
+    }
     return true;
   } catch { return false; }
 }
@@ -191,39 +197,40 @@ let adminStatus: AdminStatus = { loading: true, email: null, admin: false };
 const adminListeners = new Set<() => void>();
 const serverAdminStatus: AdminStatus = { loading: true, email: null, admin: false };
 let adminSequence = 0;
+/** Prevent a stalled auth/network request from leaving the admin screen in an endless loading state. */
+function withAdminTimeout<T>(promise: PromiseLike<T>, ms = 12000): Promise<T> {
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error("ADMIN_CHECK_TIMEOUT")), ms)),
+  ]);
+}
+
 export async function refreshAdmin() {
   const sequence = ++adminSequence;
   adminStatus = { loading: true, email: null, admin: false };
   adminListeners.forEach((listener) => listener());
 
-  // Wait for Supabase to restore the persisted browser session. A bounded wait
-  // prevents the admin screen from remaining on “Тексерілуде…” indefinitely.
-  const timeout = <T,>(promise: Promise<T>, ms = 12000): Promise<T | null> =>
-    Promise.race([promise, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
-
+  let next: AdminStatus = { loading: false, email: null, admin: false };
   try {
-    const sessionResult = await timeout(supabase.auth.getSession());
-    if (sequence !== adminSequence) return;
-    const user = sessionResult?.data.session?.user ?? null;
-    if (!user) {
-      adminStatus = { loading: false, email: null, admin: false };
-    } else {
-      const roleResult = await timeout(supabase.rpc("has_role", {
-        _user_id: user.id,
-        _role: "admin",
-      }));
-      if (sequence !== adminSequence) return;
-      adminStatus = {
-        loading: false,
-        email: user.email ?? null,
-        admin: roleResult?.data === true && !roleResult.error,
-      };
+    // getSession reads the existing OAuth session locally; getUser() makes an extra
+    // network round-trip and can hang while the hosted auth service is unavailable.
+    const { data, error } = await withAdminTimeout(supabase.auth.getSession());
+    if (error) throw error;
+    const user = data.session?.user ?? null;
+    if (user) {
+      const role = await withAdminTimeout(
+        supabase.rpc("has_role", { _user_id: user.id, _role: "admin" }),
+      );
+      next = { loading: false, email: user.email ?? null, admin: role.data === true && !role.error };
     }
   } catch {
-    if (sequence !== adminSequence) return;
-    adminStatus = { loading: false, email: null, admin: false };
+    // Always release the loading state. A retry or the next auth event can re-check access.
+    next = { loading: false, email: null, admin: false };
   }
-  if (sequence === adminSequence) adminListeners.forEach((listener) => listener());
+
+  if (sequence !== adminSequence) return;
+  adminStatus = next;
+  adminListeners.forEach((listener) => listener());
 }
 export function useAdmin() {
   return useSyncExternalStore((cb) => { adminListeners.add(cb); return () => { adminListeners.delete(cb); }; }, () => adminStatus, () => serverAdminStatus);

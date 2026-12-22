@@ -19,7 +19,16 @@ function sessionConfig() {
 }
 
 function configured() {
-  return Boolean(process.env["SESSION_SECRET"] && process.env["STUDENT_LOGIN"] && process.env["STUDENT_PASSWORD"]);
+  // The shared login is not usable until both the session and the server-only
+  // Supabase client can be initialized. Check every required variable up front
+  // so the student page does not accept credentials and fail only at name selection.
+  return Boolean(
+    process.env["SESSION_SECRET"] &&
+    process.env["STUDENT_LOGIN"] &&
+    process.env["STUDENT_PASSWORD"] &&
+    process.env["SUPABASE_URL"] &&
+    process.env["SUPABASE_SERVICE_ROLE_KEY"]
+  );
 }
 
 const sensitiveEnvironmentNames = ["SESSION_SECRET", "STUDENT_LOGIN", "STUDENT_PASSWORD", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_PUBLISHABLE_KEY"] as const;
@@ -116,22 +125,33 @@ export const chooseStudent = createServerFn({ method: "POST" })
 
 export const changeStudent = createServerFn({ method: "POST" }).handler(async () => {
   privateResponse();
-  const session = await unlockedSession();
-  if (session) await session.update({ unlocked: true });
-  return { ok: true as const };
+  try {
+    const session = await unlockedSession();
+    if (session) await session.update({ unlocked: true });
+    return { ok: true as const };
+  } catch (error) {
+    logServerError("changeStudent", error);
+    return { ok: false as const, error: "Оқушы кабинетін ауыстыру мүмкін болмады. Қайта кіріп көріңіз." };
+  }
 });
 
 export const lockStudent = createServerFn({ method: "POST" }).handler(async () => {
   privateResponse();
-  if (process.env["SESSION_SECRET"]) {
-    const session = await useSession<GateSession>(sessionConfig());
-    await session.clear();
+  try {
+    if (process.env["SESSION_SECRET"]) {
+      const session = await useSession<GateSession>(sessionConfig());
+      await session.clear();
+    }
+    return { ok: true as const };
+  } catch (error) {
+    logServerError("lockStudent", error);
+    return { ok: false as const, error: "Сеансты жабу мүмкін болмады. Бетті жаңартып көріңіз." };
   }
-  return { ok: true as const };
 });
 
 export const getStudentPortal = createServerFn({ method: "GET" }).handler(async (): Promise<{ data: StudentPortalData | null; error: string | null }> => {
   privateResponse();
+  try {
   const session = await unlockedSession();
   if (!session) return { data: null, error: "Оқушы кабинетіне кіру қажет." };
   const studentId = session.data.studentId;
@@ -208,4 +228,8 @@ export const getStudentPortal = createServerFn({ method: "GET" }).handler(async 
       materials,
     },
   };
+  } catch (error) {
+    logServerError("getStudentPortal", error);
+    return { data: null, error: "Оқушы кабинетін жүктеу кезінде қате шықты. Бетті жаңартып, қайта кіріңіз." };
+  }
 });

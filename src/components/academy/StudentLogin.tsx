@@ -65,7 +65,7 @@ export function StudentLogin() {
   };
 
   if (!ready) return <p className="py-16 text-center text-sm text-muted-foreground">Кіру беті жүктелуде…</p>;
-  if (!configured) return <EmptyState icon={LogIn} title="Оқушы кіруі әлі бапталмаған" text="Әкімші ортақ логин мен құпиясөзді қорғалған баптауларға қосқаннан кейін бұл бет жұмыс істейді." />;
+  if (!configured) return <EmptyState icon={LogIn} title="Оқушы кабинеті толық бапталмаған" text="Netlify серверінде сессия кілті, ортақ логин мен құпиясөз және Supabase серверлік параметрлері орнатылуы керек. Құпия мәндерді сайтқа немесе оқушы бетіне енгізбеңіз." />;
 
   return <div className="mx-auto max-w-md py-4 sm:py-10">
     <PageHeader title={step === "login" ? "Оқушы кабинеті" : "Аты-жөніңізді таңдаңыз"} subtitle={step === "login" ? "Әкімші берген ортақ логин мен құпиясөзді енгізіңіз." : "Сізге тағайындалған сабақ кестесі мен оқу материалдарын көру үшін тізімнен өз атыңызды таңдаңыз."} />

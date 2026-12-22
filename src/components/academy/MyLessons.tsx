@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { BookOpen, CalendarDays, ChevronLeft, ChevronRight, Clock3, Download, FileText, LogIn, LogOut, PlayCircle, RefreshCw, ShieldCheck, UserRound, Video } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { EmptyState, PageHeader, RichText } from "./ui";
 import { changeStudent, getStudentGate, getStudentPortal, lockStudent } from "@/lib/student.functions";
 import type { StudentPortalData } from "@/lib/student-portal";
@@ -17,6 +18,7 @@ export function MyLessons() {
   const [needsLogin, setNeedsLogin] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [anchor, setAnchor] = useState(todayIso());
+  const [accountActionBusy, setAccountActionBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -42,11 +44,31 @@ export function MyLessons() {
   if (needsLogin) return <div className="mx-auto max-w-md py-10"><EmptyState icon={ShieldCheck} title="Оқушы кабинетіне кіріңіз" text="Ортақ логин мен құпиясөзді енгізіп, тізімнен өз аты-жөніңізді таңдаңыз." action={<Button asChild size="lg"><Link to="/student-login"><LogIn />Кіру</Link></Button>} /></div>;
   if (!data) return <div className="py-10 text-center"><p role="alert" className="text-sm text-destructive">{error ?? "Кабинет жүктелмеді."}</p><Button variant="outline" className="mt-4" onClick={() => void load()}><RefreshCw />Қайта жүктеу</Button></div>;
 
-  const switchStudent = async () => { await change(); await navigate({ to: "/student-login" }); };
-  const signOut = async () => { await lock(); await navigate({ to: "/student-login" }); };
+  const switchStudent = async () => {
+    if (accountActionBusy) return;
+    setAccountActionBusy(true);
+    try {
+      const result = await change();
+      if (!result.ok) { toast.error(result.error); return; }
+      await navigate({ to: "/student-login" });
+    } catch {
+      toast.error("Оқушыны ауыстыру мүмкін болмады. Қайта көріңіз.");
+    } finally { setAccountActionBusy(false); }
+  };
+  const signOut = async () => {
+    if (accountActionBusy) return;
+    setAccountActionBusy(true);
+    try {
+      const result = await lock();
+      if (!result.ok) { toast.error(result.error); return; }
+      await navigate({ to: "/student-login" });
+    } catch {
+      toast.error("Кабинеттен шығу мүмкін болмады. Қайта көріңіз.");
+    } finally { setAccountActionBusy(false); }
+  };
 
   return <div className="space-y-8">
-    <PageHeader title={data.student.name} subtitle="Сізге тағайындалған апталық сабақ кестесі, бейнесабақтар мен оқу материалдары." action={<div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => void switchStudent()}><UserRound />Атты өзгерту</Button><Button variant="ghost" onClick={() => void signOut()}><LogOut />Шығу</Button></div>} />
+    <PageHeader title={data.student.name} subtitle="Сізге тағайындалған апталық сабақ кестесі, бейнесабақтар мен оқу материалдары." action={<div className="flex flex-wrap gap-2"><Button variant="outline" disabled={accountActionBusy} onClick={() => void switchStudent()}><UserRound />Атты өзгерту</Button><Button variant="ghost" disabled={accountActionBusy} onClick={() => void signOut()}><LogOut />Шығу</Button></div>} />
 
     <section aria-labelledby="student-schedule">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><h2 id="student-schedule" className="text-xl font-semibold">Апталық сабақ кестесі</h2><div className="flex items-center gap-2"><Button variant="outline" size="icon" aria-label="Алдыңғы апта" onClick={() => setAnchor(shiftPeriod(anchor, "week", -1))}><ChevronLeft /></Button><Button variant="outline" className="min-h-10" onClick={() => setAnchor(todayIso())}>Осы апта</Button><Button variant="outline" size="icon" aria-label="Келесі апта" onClick={() => setAnchor(shiftPeriod(anchor, "week", 1))}><ChevronRight /></Button></div></div>

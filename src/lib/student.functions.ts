@@ -125,22 +125,33 @@ export const chooseStudent = createServerFn({ method: "POST" })
 
 export const changeStudent = createServerFn({ method: "POST" }).handler(async () => {
   privateResponse();
-  const session = await unlockedSession();
-  if (session) await session.update({ unlocked: true });
-  return { ok: true as const };
+  try {
+    const session = await unlockedSession();
+    if (session) await session.update({ unlocked: true });
+    return { ok: true as const };
+  } catch (error) {
+    logServerError("changeStudent", error);
+    return { ok: false as const, error: "Оқушы кабинетін ауыстыру мүмкін болмады. Қайта кіріп көріңіз." };
+  }
 });
 
 export const lockStudent = createServerFn({ method: "POST" }).handler(async () => {
   privateResponse();
-  if (process.env["SESSION_SECRET"]) {
-    const session = await useSession<GateSession>(sessionConfig());
-    await session.clear();
+  try {
+    if (process.env["SESSION_SECRET"]) {
+      const session = await useSession<GateSession>(sessionConfig());
+      await session.clear();
+    }
+    return { ok: true as const };
+  } catch (error) {
+    logServerError("lockStudent", error);
+    return { ok: false as const, error: "Сеансты жабу мүмкін болмады. Бетті жаңартып көріңіз." };
   }
-  return { ok: true as const };
 });
 
 export const getStudentPortal = createServerFn({ method: "GET" }).handler(async (): Promise<{ data: StudentPortalData | null; error: string | null }> => {
   privateResponse();
+  try {
   const session = await unlockedSession();
   if (!session) return { data: null, error: "Оқушы кабинетіне кіру қажет." };
   const studentId = session.data.studentId;
@@ -217,4 +228,8 @@ export const getStudentPortal = createServerFn({ method: "GET" }).handler(async 
       materials,
     },
   };
+  } catch (error) {
+    logServerError("getStudentPortal", error);
+    return { data: null, error: "Оқушы кабинетін жүктеу кезінде қате шықты. Бетті жаңартып, қайта кіріңіз." };
+  }
 });

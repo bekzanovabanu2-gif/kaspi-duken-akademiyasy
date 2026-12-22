@@ -19,7 +19,16 @@ function sessionConfig() {
 }
 
 function configured() {
-  return Boolean(process.env["SESSION_SECRET"] && process.env["STUDENT_LOGIN"] && process.env["STUDENT_PASSWORD"]);
+  // The shared login is not usable until both the session and the server-only
+  // Supabase client can be initialized. Check every required variable up front
+  // so the student page does not accept credentials and fail only at name selection.
+  return Boolean(
+    process.env["SESSION_SECRET"] &&
+    process.env["STUDENT_LOGIN"] &&
+    process.env["STUDENT_PASSWORD"] &&
+    process.env["SUPABASE_URL"] &&
+    process.env["SUPABASE_SERVICE_ROLE_KEY"]
+  );
 }
 
 const sensitiveEnvironmentNames = ["SESSION_SECRET", "STUDENT_LOGIN", "STUDENT_PASSWORD", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_PUBLISHABLE_KEY"] as const;

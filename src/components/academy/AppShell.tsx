@@ -4,7 +4,7 @@ import { BookOpen, CalendarDays, CheckSquare, FolderClosed, Home, PenSquare, Use
 import { useAcademy } from "@/lib/academy";
 import { useAdmin } from "@/lib/cloud-content";
 import { cn } from "@/lib/utils";
-const nav=[{to:"/",label:"Басты бет",icon:Home},{to:"/lessons",label:"Сабақтар",icon:BookOpen},{to:"/practice",label:"Практика",icon:CheckSquare},{to:"/materials",label:"Материалдар",icon:FolderClosed}] as const;
+const nav=[{to:"/",label:"Басты бет",icon:Home},{to:"/lessons",label:"Сабақтар",icon:BookOpen},{to:"/practice",label:"Практика",icon:CheckSquare},{to:"/materials",label:"Материалдар",icon:FolderClosed},{to:"/student-login",label:"Оқушы кабинеті",icon:UserRound}] as const;
 export function Disclaimer({className}:{className?:string}){return <p className={cn("text-xs leading-relaxed text-muted-foreground",className)}>Бұл — тәуелсіз оқу жобасы. Kaspi.kz компаниясымен ресми байланысы жоқ.</p>}
 export function AppShell({children}:{children:ReactNode}){
  const s=useAcademy(),auth=useAdmin(),path=useRouterState({select:r=>r.location.pathname});

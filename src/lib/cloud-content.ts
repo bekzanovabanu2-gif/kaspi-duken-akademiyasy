@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { applyCloudContent, getAcademyState, type Lesson, type Module, type Resource } from "./academy";
+import { applyCloudContent, createDefaultState, getAcademyState, type Lesson, type Module, type Resource } from "./academy";
 import { CONTENT_KINDS, emptyContent, mediaPaths, mergeLegacyContent, pickContent, type SharedContent } from "./content-transfer";
 import type { Json } from "@/integrations/supabase/types";
 import { mediaUrl } from "./media";
@@ -75,9 +75,15 @@ export async function hydrateFromCloud(): Promise<boolean> {
     const { data, error } = await supabase.rpc("get_academy_content");
     if (error || !data || sequence !== requestSequence || saving) return false;
     const snapshot = data as unknown as SharedContent & { version: number; modules: ModuleRow[]; lessons: LessonRow[] };
-    const content: SharedContent = { modules: snapshot.modules.map(toModule), lessons: snapshot.lessons.map(toLesson), materials: snapshot.materials, quizzes: snapshot.quizzes, announcements: snapshot.announcements };
+    const cloudContent: SharedContent = { modules: snapshot.modules.map(toModule), lessons: snapshot.lessons.map(toLesson), materials: snapshot.materials, quizzes: snapshot.quizzes, announcements: snapshot.announcements };
     version = snapshot.version; hydrated = true; snapshotUser = user;
+    const isEmptyCloud = !cloudContent.modules.length && !cloudContent.lessons.length && !cloudContent.materials.length && !cloudContent.quizzes.length && !cloudContent.announcements.length;
+    const content = isEmptyCloud ? pickContent(createDefaultState()) : cloudContent;
     applyCloudContent(content);
+    if (isEmptyCloud) {
+      const seedError = await pushContent(content);
+      if (seedError) { hydrated = false; return false; }
+    }
     return true;
   } catch { return false; }
 }
